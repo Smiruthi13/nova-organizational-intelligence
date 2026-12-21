@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NOVA — Organizational Memory</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%237c8cff'/%3E%3Cstop offset='1' stop-color='%235eead4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%230b0f17'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><span></span></div>
+        <div><h1>NOVA</h1><small>Organizational memory</small></div>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot" id="credit-box">
+        <div class="label">AI credits</div>
+        <div class="meter"><i style="width:0"></i></div>
+        <div class="small muted" id="credit-text">—</div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="view-title">Overview</h2>
+          <div class="sub" id="view-sub"></div>
+        </div>
+        <div class="spacer"></div>
+        <label class="row small muted" title="Simulates role-based access: what this persona is allowed to see">
+          Viewing as
+          <select id="persona">
+            <option value="executive">Executive</option>
+            <option value="lead">Team lead</option>
+            <option value="member">Team member</option>
+          </select>
+        </label>
+      </header>
+      <section class="content" id="content"></section>
+    </main>
+  </div>
+  <div class="toast-wrap" id="toasts"></div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

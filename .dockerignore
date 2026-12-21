@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv
+.git
+data
+tests
+scripts/make_sample_files.py
+docs
+__pycache__
+**/__pycache__
+.pytest_cache
+PROJECT ECHO.pdf
+*.log

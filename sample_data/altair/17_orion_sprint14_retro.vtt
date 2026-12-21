@@ -1,0 +1,37 @@
+WEBVTT
+
+NOTE
+Title: Orion Sprint 14 Retrospective
+Type: meeting
+Project: Orion
+Team: Customer Experience team
+Attendees: Sofia Alvarez, Ravi Shah, Ben Carter, Lena Fischer
+Date: 2026-12-03
+
+1
+00:00:02.000 --> 00:00:09.500
+<v Sofia Alvarez>Let's start with what went badly this sprint, the partner delivery notifications.
+
+2
+00:00:10.000 --> 00:00:24.000
+<v Ravi Shah>When the Northwind Stores endpoint went down on Tuesday, our status dispatcher kept retrying every 10 seconds. The notification queue grew to more than 200,000 pending messages.
+
+3
+00:00:24.500 --> 00:00:36.000
+<v Ben Carter>And when Northwind came back they received duplicate delivered notifications, some parcels were marked delivered four times and their support team called us.
+
+4
+00:00:36.500 --> 00:00:47.000
+<v Lena Fischer>The problem is we have no backoff and the payload has no unique id, so they cannot tell a retry from a new event.
+
+5
+00:00:47.500 --> 00:00:58.000
+<v Sofia Alvarez>Has anyone at Altair dealt with webhook retries like this before? It feels like we are inventing this from scratch.
+
+6
+00:00:58.500 --> 00:01:08.000
+<v Ravi Shah>Not that I know of. I'll design a retry policy for the status webhooks next sprint.
+
+7
+00:01:08.500 --> 00:01:16.000
+<v Ben Carter>Something that went well: the new parcel timeline page shipped on time and beta customers like it.

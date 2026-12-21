@@ -1,0 +1,28 @@
+From: Daniel Okafor <daniel.okafor@altair.example>
+To: Orion team <orion@altair.example>
+Subject:
+ Proposal: use Google Maps Platform for the Orion customer tracking map
+Date: Tue, 08 Dec 2026 09:14:00 +0000
+X-Project: Orion
+X-Team: Product
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Hi all,
+
+For the public launch of the Orion customer tracking page I would like us to =
+use Google Maps Platform for the live map.
+Customers know the Google Maps look, and Street View would help them recognis=
+e their delivery address.
+
+I suggest we sign up for Google Maps Platform this month so the frontend team=
+ can start integrating before the January launch.
+I have not checked the pricing in detail yet, but I expect it to be manageabl=
+e.
+
+Can someone from the frontend team confirm by Friday whether this works for t=
+he tracking map?
+
+Thanks,
+Daniel

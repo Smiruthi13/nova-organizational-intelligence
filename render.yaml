@@ -1,0 +1,34 @@
+# Render Blueprint for the NOVA demo (free plan). Secrets use sync:false: Render asks for
+# them in the dashboard when the Blueprint is created; they are never stored in Git.
+services:
+  - type: web
+    name: nova-demo
+    runtime: docker
+    plan: free
+    region: oregon            # pick the region closest to your Supabase project
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: false         # deploy deliberately from the dashboard
+    envVars:
+      - key: NOVA_ENV
+        value: production
+      - key: DATABASE_URL     # Supabase session-pooler URI (IPv4) with ?sslmode=require
+        sync: false
+      - key: NOVA_ADMIN_TOKEN
+        generateValue: true   # random; copy it from the dashboard to unlock admin in Settings
+      - key: ADAPTION_API_KEY
+        sync: false
+      - key: NOVA_LLM_PROVIDER
+        value: adaption
+      - key: ADAPTION_MODEL
+        value: qwen4-35b-a3b
+      - key: NOVA_CREDIT_BUDGET
+        value: "125"
+      - key: NOVA_DAILY_CREDIT_CAP
+        value: "2"
+      - key: NOVA_LLM_EXTRACTION
+        value: "off"          # uploads use the free local extractor; AI is spent on answers only
+      - key: NOVA_STORAGE
+        value: db
+      - key: NOVA_AUTOSEED
+        value: "on"

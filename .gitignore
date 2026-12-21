@@ -1,0 +1,55 @@
+# ---- secrets: never commit ------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+service-account*.json
+.claude/settings.local.json
+
+# ---- local data: databases, uploads, models ---------------------------------
+data/
+uploads/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.backup
+
+# ---- documents: only the fictional sample organisation is public -------------
+# (the hackathon brief and any other private PDFs/Office files stay local)
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.xlsx
+*.eml
+!sample_data/altair/*.pdf
+!sample_data/altair/*.docx
+!sample_data/altair/*.eml
+
+# ---- Python / tooling ----------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+*.log
+
+# ---- editors / OS ---------------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

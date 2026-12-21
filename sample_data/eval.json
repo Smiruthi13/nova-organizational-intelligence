@@ -1,0 +1,215 @@
+{
+  "description": "Golden set for the Altair sample organisation. expected_sources are title substrings; expect_keywords are checked in AI answers.",
+  "questions": [
+    {
+      "q": "Why did we choose Postgres instead of MongoDB for Atlas telemetry metadata?",
+      "expected_sources": [
+        "ADR-007"
+      ],
+      "expect_keywords": [
+        "join",
+        "experience"
+      ]
+    },
+    {
+      "q": "What caused the Atlas telemetry gateway 504 timeouts?",
+      "expected_sources": [
+        "Atlas Telemetry Gateway Timeouts"
+      ],
+      "expect_keywords": [
+        "PgBouncer",
+        "session"
+      ]
+    },
+    {
+      "q": "How was the telemetry gateway connection pool exhaustion fixed?",
+      "expected_sources": [
+        "Atlas Telemetry Gateway Timeouts"
+      ],
+      "expect_keywords": [
+        "transaction",
+        "jitter"
+      ]
+    },
+    {
+      "q": "What is the current public API rate limit per customer key?",
+      "expected_sources": [
+        "Gateway Capacity Review"
+      ],
+      "expect_keywords": [
+        "250"
+      ]
+    },
+    {
+      "q": "Which SMS provider did we pick for Beacon and why?",
+      "expected_sources": [
+        "SMS notification provider"
+      ],
+      "expect_keywords": [
+        "SNS",
+        "cheaper"
+      ]
+    },
+    {
+      "q": "How did the Beacon team fix offline edits being overwritten?",
+      "expected_sources": [
+        "Offline Sync"
+      ],
+      "expect_keywords": [
+        "per-field",
+        "server"
+      ]
+    },
+    {
+      "q": "Do contractors need MFA?",
+      "expected_sources": [
+        "Access Security Policy"
+      ],
+      "expect_keywords": [
+        "required",
+        "contractors"
+      ]
+    },
+    {
+      "q": "How often do passwords need to be rotated?",
+      "expected_sources": [
+        "Access Security Policy"
+      ],
+      "expect_keywords": [
+        "no longer"
+      ]
+    },
+    {
+      "q": "Why do batteries in cold storage robots degrade faster and what do we recommend?",
+      "expected_sources": [
+        "Fleet Analytics"
+      ],
+      "expect_keywords": [
+        "rotat"
+      ]
+    },
+    {
+      "q": "What went wrong with the Beacon push gateway after the December deploy?",
+      "expected_sources": [
+        "Push Gateway Overload"
+      ],
+      "expect_keywords": [
+        "jitter"
+      ]
+    },
+    {
+      "q": "What problems is Orion facing in the beta load test?",
+      "expected_sources": [
+        "Orion Daily Standup"
+      ],
+      "expect_keywords": [
+        "504"
+      ]
+    },
+    {
+      "q": "What frontend framework does Orion use?",
+      "expected_sources": [
+        "Orion Kickoff"
+      ],
+      "expect_keywords": [
+        "React"
+      ]
+    },
+    {
+      "q": "Why was raw telemetry from the first winter unavailable for analysis?",
+      "expected_sources": [
+        "Fleet Analytics"
+      ],
+      "expect_keywords": [
+        "90 days"
+      ]
+    },
+    {
+      "q": "Why did we move to one staging environment per team?",
+      "expected_sources": [
+        "Platform Sync - API Rate Limits"
+      ],
+      "expect_keywords": [
+        "blocked"
+      ]
+    },
+    {
+      "q": "How did we stop the billing webhook retry storm?",
+      "expected_sources": [
+        "Webhook Retry Storm"
+      ],
+      "expect_keywords": [
+        "backoff",
+        "idempotency"
+      ]
+    },
+    {
+      "q": "Why did we choose MapLibre instead of Google Maps for the driver app?",
+      "expected_sources": [
+        "Map Provider Selection"
+      ],
+      "expect_keywords": [
+        "offline",
+        "14,000"
+      ]
+    },
+    {
+      "q": "What went wrong with partner delivery notifications in the Orion sprint 14 retro?",
+      "expected_sources": [
+        "Sprint 14 Retrospective"
+      ],
+      "expect_keywords": [
+        "duplicate"
+      ]
+    }
+  ],
+  "unanswerable": [
+    "What is the office wifi password policy for guests in Singapore?",
+    "Who won the company football tournament in 2024?"
+  ],
+  "discovery": [
+    {
+      "trigger_source": "Orion Daily Standup",
+      "expected_target_source": "Atlas Telemetry Gateway Timeouts"
+    },
+    {
+      "trigger_source": "Orion Design Review",
+      "expected_target_source": "ADR-007"
+    },
+    {
+      "radar": "Our warehouse tablet app loses edits made offline when workers reconnect; the newer record overwrites the older one.",
+      "expected_target_source": "Offline Sync"
+    },
+    {
+      "radar": "After deploying the new notification service, thousands of clients reconnect their websockets at the same time and the server CPU spikes.",
+      "expected_target_source": "Atlas Telemetry Gateway Timeouts|Push Gateway Overload"
+    },
+    {
+      "trigger_source": "Sprint 14 Retrospective",
+      "expected_target_source": "Webhook Retry Storm"
+    },
+    {
+      "trigger_source": "Google Maps Platform for the Orion",
+      "expected_target_source": "Map Provider Selection"
+    },
+    {
+      "radar": "Partners complain they receive the same shipment status webhook several times after their API was down.",
+      "expected_target_source": "Webhook Retry Storm"
+    }
+  ],
+  "conflicts": [
+    {
+      "between": [
+        "Platform Sync - API Rate Limits",
+        "Gateway Capacity Review"
+      ],
+      "rule": "value"
+    }
+  ],
+  "evolution": [
+    {
+      "series": "Access Security Policy",
+      "versions": 2
+    }
+  ]
+}
