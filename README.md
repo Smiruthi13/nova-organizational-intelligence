@@ -4,7 +4,6 @@ NOVA turns scattered documents, meeting transcripts, emails and reports into a *
 
 Its core feature is **Forgotten Knowledge Discovery**. When new work resembles something the organization has already solved or decided, NOVA surfaces the old record without being asked, explains why it is relevant, and cites both sides.
 
-> Built for TRIVORA 2026 — *Project Echo* (see `PROJECT ECHO.pdf`).
 
 ![flow](docs/flow.svg)
 
