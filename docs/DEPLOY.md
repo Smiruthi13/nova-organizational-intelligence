@@ -19,18 +19,20 @@ NOVA uses about 260 MB of RAM with the embedding model loaded, and stores **noth
 1. Create a free project at supabase.com. Pick a strong database password and a region near your Render region (for example *West US (North California)* with Render *Oregon*).
 2. Open **Connect** and copy the **Session pooler** connection string. It looks like this:
    `postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`
-   Use the session pooler (port 5432) because Render has no IPv6 egress and Supabase's direct host is IPv6-only. Add `?sslmode=require` to the end.
+   Use the session pooler (port 5432) because Render has no IPv6 egress and Supabase's direct host is IPv6-only. NOVA adds `sslmode=require` automatically for remote hosts.
+   Keep it as a **commented** line (`#DATABASE_URL=...`) in your local `.env`: local development then stays on SQLite, and you pass the URL explicitly only to migration commands.
 3. Load the database from your laptop. The embedding runs locally, which is much faster than Render's shared CPU:
 
    ```powershell
-   $env:DATABASE_URL = "postgresql://postgres.<ref>:<password>@...:5432/postgres?sslmode=require"
-   $env:NOVA_LLM_PROVIDER = "none"            # seeding needs no AI credits
-   .venv\Scripts\python scripts\nova_cli.py migrate
-   .venv\Scripts\python scripts\nova_cli.py seed       # the fictional Altair Logistics demo
-   # or copy your existing local memory instead:
-   # .venv\Scripts\python scripts\nova_cli.py copy-to-postgres env
-   Remove-Item Env:DATABASE_URL
+   # build the data locally (fast) in a staging folder, then copy it in one transfer
+   $env:NOVA_DATA_DIR = "$env:TEMP\nova-staging"; $env:NOVA_LLM_PROVIDER = "none"   # no AI credits needed
+   .venv\Scripts\python scripts\nova_cli.py seed                          # fictional Altair Logistics demo
+   .venv\Scripts\python scripts\nova_cli.py import-usage data\nova.db     # keep your AI credit history
+   .venv\Scripts\python scripts\nova_cli.py copy-to-postgres "<url>" --dry-run   # read-only preview
+   .venv\Scripts\python scripts\nova_cli.py copy-to-postgres "<url>"             # migrate schema + copy, then verify counts
    ```
+
+   `copy-to-postgres` refuses to overwrite a target that already holds sources unless you pass `--replace`.
 
    If you skip this step, the server seeds itself on first boot (`NOVA_AUTOSEED=on`). That works, but takes several minutes on the free CPU.
 
@@ -47,7 +49,7 @@ Render builds from a GitHub, GitLab or Bitbucket repository. A **private** repos
 
 ## 3. Render (web service)
 
-1. Go to **New → Blueprint**, select the repository, and Render reads `render.yaml`.
+1. Check that `region` in `render.yaml` matches your Supabase region (Supabase `eu-west-1` pairs with Render `frankfurt`). Then go to **New → Blueprint**, select the repository, and Render reads `render.yaml`.
 2. Fill in the two secrets it asks for:
    - `DATABASE_URL`: the session-pooler URI from step 1;
    - `ADAPTION_API_KEY`: your key.
@@ -69,6 +71,8 @@ Defaults set in `render.yaml`:
 2. Choose **Test connection** (about 20 tokens). The reply shows the model name and the cost.
 3. Ask a sample question, for example *"How did we stop the billing webhook retry storm?"*, and check the `[S#]` citations.
 4. In **Discover**, confirm that the seeded discoveries (about 15) are present.
+5. Run the end-to-end check from your laptop. It makes 37 checks, uploads two small test files and deletes them again:
+   `$env:NOVA_ADMIN_TOKEN="<token>"; .venv\Scripts\python scripts\smoke_test.py https://<app>.onrender.com` (add `--ai` for one AI answer, about 0.0003 credits).
 
 ## Security model for a public demo
 

@@ -5,6 +5,9 @@ empty (or `replace=True`). Identity sequences are advanced past the copied ids.
 """
 from __future__ import annotations
 
+import sqlite3
+from pathlib import Path
+
 from .db import TABLES_IN_ORDER, Database, PostgresDatabase
 
 # generated / virtual columns that must not be inserted
@@ -55,3 +58,59 @@ def copy_database(src: Database, dst: Database, replace: bool = False, batch: in
 
 def _value(v):
     return bytes(v) if isinstance(v, memoryview) else v
+
+
+USAGE_TABLES = ("llm_usage", "llm_cache")
+
+
+def import_usage(src_path: Path, dst: Database, log=print) -> dict:
+    """Appends AI usage history and the response cache from another SQLite file.
+
+    The source is opened read-only (never migrated or modified). Keeps the credit
+    budget accurate when moving to a new database, and avoids paying twice for
+    answers that are already cached.
+    """
+    src = sqlite3.connect(f"file:{Path(src_path).as_posix()}?mode=ro", uri=True)
+    src.row_factory = sqlite3.Row
+    counts = {}
+    try:
+        usage = [dict(r) for r in src.execute("""SELECT purpose, model, prompt_tokens, completion_tokens, cost, cost_source,
+                                                 cached, ok, error, latency_ms, created_at FROM llm_usage ORDER BY id""")]
+        cache = [dict(r) for r in src.execute("SELECT key, response, created_at FROM llm_cache")]
+    finally:
+        src.close()
+    existing = {(r["created_at"], r["purpose"], r["prompt_tokens"], r["completion_tokens"])
+                for r in dst.all("SELECT created_at, purpose, prompt_tokens, completion_tokens FROM llm_usage")}
+    new_usage = [u for u in usage if (u["created_at"], u["purpose"], u["prompt_tokens"], u["completion_tokens"]) not in existing]
+    with dst.tx() as c:
+        c.executemany("""INSERT INTO llm_usage(purpose, model, prompt_tokens, completion_tokens, cost, cost_source, cached, ok,
+                         error, latency_ms, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                      [tuple(u.values()) for u in new_usage])
+        c.executemany("INSERT INTO llm_cache(key, response, created_at) VALUES (?,?,?) ON CONFLICT(key) DO NOTHING",
+                      [(r["key"], r["response"], r["created_at"]) for r in cache])
+    counts = {"llm_usage": len(new_usage), "llm_cache": len(cache),
+              "credits": round(sum(float(u["cost"] or 0) for u in new_usage), 6)}
+    log(f"  imported {counts['llm_usage']} usage rows ({counts['credits']} credits) and up to {counts['llm_cache']} cached responses")
+    return counts
+
+
+def inspect_target(url: str) -> dict:
+    """Read-only look at a PostgreSQL target: no migrations, no writes."""
+    import psycopg
+    from .db import secure_url
+    out = {"tables": {}, "schema_version": None}
+    with psycopg.connect(secure_url(url), connect_timeout=15, prepare_threshold=None) as conn:
+        conn.read_only = True
+        present = {r[0] for r in conn.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()")}
+        for t in ["schema_migrations", *TABLES_IN_ORDER]:
+            if t in present:
+                out["tables"][t] = conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+        if "schema_migrations" in present:
+            out["schema_version"] = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
+        out["database_size"] = conn.execute("SELECT pg_size_pretty(pg_database_size(current_database()))").fetchone()[0]
+    return out
+
+
+def source_counts(src: Database) -> dict:
+    return {t: src.scalar(f"SELECT COUNT(*) FROM {t}") for t in TABLES_IN_ORDER}

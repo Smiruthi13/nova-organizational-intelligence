@@ -5,7 +5,7 @@ services:
     name: nova-demo
     runtime: docker
     plan: free
-    region: oregon            # pick the region closest to your Supabase project
+    region: frankfurt         # closest Render region to the Supabase project (eu-west-1, Ireland)
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
     autoDeploy: false         # deploy deliberately from the dashboard

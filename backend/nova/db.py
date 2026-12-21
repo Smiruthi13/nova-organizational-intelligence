@@ -344,7 +344,17 @@ class PostgresDatabase(Database):
         self.pool.close()
 
 
+def secure_url(url: str) -> str:
+    """Remote Postgres must use TLS: add sslmode=require unless the URL already chooses a mode."""
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    info = conninfo_to_dict(url)
+    host = str(info.get("host", ""))
+    if "sslmode" not in info and host not in ("", "localhost", "127.0.0.1", "::1") and not host.startswith("/"):
+        return make_conninfo(url, sslmode="require")
+    return url
+
+
 def open_database(database_url: str, sqlite_path: Path, schema: str = "") -> Database:
     if database_url.startswith(("postgres://", "postgresql://")):
-        return PostgresDatabase(database_url, schema=schema)
+        return PostgresDatabase(secure_url(database_url), schema=schema)
     return SQLiteDatabase(sqlite_path)
