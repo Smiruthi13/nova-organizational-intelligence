@@ -69,11 +69,31 @@ function headers() {
   return hd;
 }
 
+// Shape guards: render from whatever the server returns instead of assuming every field exists.
+const arr = (x) => (Array.isArray(x) ? x : []);
+const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+const num = (x) => (typeof x === "number" && isFinite(x) ? x : 0);
+
+// The page and the API must come from the same deploy. index.html carries the frontend build id and every
+// API response carries the server's; a tab left open across a deploy (or a stale cached script) is told to reload.
+const PAGE_BUILD = document.querySelector('meta[name="nova-build"]')?.content || "";
+let buildMismatch = false;
+function checkBuild(r) {
+  const server = r.headers.get("X-Nova-Build");
+  if (!PAGE_BUILD || !server || server === PAGE_BUILD || buildMismatch) return;
+  buildMismatch = true;
+  const bar = h("div", { class: "demo-banner update-banner" }, h("b", {}, "NOVA was updated."),
+    " Reload to get the latest version of this page.",
+    h("button", { class: "btn primary sm right", onclick: () => location.reload() }, "Reload"));
+  $(".main").prepend(bar);
+}
+
 async function api(path, opts = {}) {
   const init = { method: opts.method || "GET", headers: headers() };
   if (opts.body instanceof FormData) init.body = opts.body;
   else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, init);
+  checkBuild(r);
   let data = null;
   try { data = await r.json(); } catch { /* empty */ }
   if (!r.ok) {
@@ -196,7 +216,9 @@ async function route() {
     content.append(view);
   } catch (e) {
     content.innerHTML = "";
-    content.append(h("div", { class: "empty" }, h("h3", {}, "Something went wrong"), h("div", {}, e.message)));
+    console.error(`NOVA view "${r.id}" failed`, e);
+    content.append(h("div", { class: "empty" }, h("h3", {}, "Something went wrong"), h("div", {}, e.message || String(e)),
+      h("button", { class: "btn sm", style: { marginTop: "12px" }, onclick: () => location.reload() }, "Reload page")));
   }
 }
 
@@ -831,17 +853,22 @@ async function viewGraph() {
 
 // ------------------------------------------------------------------ insights
 async function viewInsights() {
-  const [ins, lastEval] = await Promise.all([api("/api/insights"), api("/api/eval")]);
+  const [raw, lastEval] = await Promise.all([api("/api/insights"), api("/api/eval").catch(() => ({}))]);
+  const ins = normalizeInsights(raw);
   const root = h("div", { class: "col", style: { gap: "16px" } });
   const t = ins.totals;
+  if (!num(t.sources)) {
+    root.append(h("div", { class: "empty" }, h("h3", {}, "No knowledge yet"),
+      h("div", {}, "Add documents in the Library (or load the sample organisation in Settings) to see analytics here.")));
+  }
   root.append(h("div", { class: "grid g4" }, statCard(t.questions, "Questions asked", `${pct(ins.questions.answer_rate)} answered from memory`), statCard(pct(ins.questions.avg_grounding), "Avg. grounding", "verified quotes & cited claims"),
     statCard(pct(ins.coverage.share_used), "Knowledge in use", `${ins.coverage.memories_ever_used} of ${t.memories} units accessed`), statCard(ins.discovery.precision_feedback === null ? "—" : pct(ins.discovery.precision_feedback), "Discovery precision", `${ins.discovery.useful} useful · ${ins.discovery.dismissed} dismissed`)));
 
   const months = Object.entries(ins.by_month);
   const types = ["decision", "issue", "solution", "lesson", "event", "action", "fact"];
   const max = Math.max(1, ...months.map(([, v]) => Object.values(v).reduce((a, b) => a + b, 0)));
-  const cols = h("div", { class: "cols" }, months.map(([m, v]) => h("div", { class: "c", title: `${m}: ${JSON.stringify(v)}`, style: { height: `${(Object.values(v).reduce((a, b) => a + b, 0) / max) * 100}%` } },
-    types.filter((x) => v[x]).map((x) => h("i", { style: { flex: v[x], background: `var(--${x})` } })))));
+  const cols = !months.length ? h("div", { class: "faint small" }, "No dated knowledge yet.") : h("div", { class: "cols" }, months.map(([m, v]) => h("div", { class: "c", title: `${m}: ${JSON.stringify(v)}`, style: { height: `${(Object.values(v).reduce((a, b) => a + b, 0) / max) * 100}%` } },
+    types.filter((x) => obj(v)[x]).map((x) => h("i", { style: { flex: v[x], background: `var(--${x})` } })))));
   root.append(h("div", { class: "grid g2" },
     h("div", { class: "card" }, h("h3", {}, "Knowledge growth by month"), cols, h("div", { class: "cols-labels" }, months.map(([m]) => h("span", {}, m.slice(2)))), h("div", { class: "row wrap small muted", style: { marginTop: "10px" } }, types.map((x) => typeTag(x)))),
     h("div", { class: "card" }, h("h3", {}, "Knowledge mix"), bars(ins.by_type, (k) => `var(--${k})`), h("div", { class: "hr" }), bars(ins.by_project))));
@@ -849,20 +876,21 @@ async function viewInsights() {
   const gaps = h("div", { class: "card" }, h("h3", {}, "Knowledge gaps", h("span", { class: "hint" }, "questions memory could not answer")));
   if (!ins.questions.knowledge_gaps.length) gaps.append(h("div", { class: "faint small" }, "No unanswered questions yet."));
   ins.questions.knowledge_gaps.forEach((g) => gaps.append(h("div", { class: "item small" }, g.query, h("span", { class: "faint" }, fmtDate(g.created_at)))));
-  const ents = h("div", { class: "card" }, h("h3", {}, "Most connected entities"), bars(Object.fromEntries(ins.top_entities.map((e) => [e.name, e.n]))));
+  const ents = h("div", { class: "card" }, h("h3", {}, "Most connected entities"),
+    ins.top_entities.length ? bars(Object.fromEntries(ins.top_entities.map((e) => [e.name, e.n]))) : h("div", { class: "faint small" }, "No entities yet."));
   root.append(h("div", { class: "grid g2" }, gaps, ents));
 
 
   const evalBox = h("div", {});
   const renderEval = (r) => {
     evalBox.innerHTML = "";
-    if (!r || !r.retrieval) { evalBox.append(h("div", { class: "faint small" }, "Not run yet.")); return; }
+    if (!r || !r.retrieval || !r.abstention || !r.discovery || !r.conflicts) { evalBox.append(h("div", { class: "faint small" }, "Not run yet.")); return; }
     const k = (v) => h("b", { class: v >= 0.8 ? "kpi-good" : v >= 0.5 ? "kpi-mid" : "kpi-bad" }, pct(v));
     evalBox.append(h("div", { class: "grid g4" },
       h("div", { class: "card stat" }, k(r.retrieval["hit@1"]), h("span", {}, `Retrieval hit@1 (hit@5 ${pct(r.retrieval["hit@5"])}, MRR ${r.retrieval.mrr})`)),
       h("div", { class: "card stat" }, k(r.abstention.rate), h("span", {}, "Abstains on unanswerable")),
       h("div", { class: "card stat" }, k(r.discovery["hit@3"]), h("span", {}, "Forgotten-knowledge hit@3")),
-      h("div", { class: "card stat" }, k(r.conflicts.recall), h("span", {}, `Conflict recall · evolution ${r.evolution.ok ? "✓" : "✗"}`))));
+      h("div", { class: "card stat" }, k(r.conflicts.recall), h("span", {}, `Conflict recall · evolution ${r.evolution?.ok ? "✓" : "✗"}`))));
     if (r.answers) evalBox.append(h("div", { class: "grid g4", style: { marginTop: "12px" } },
       h("div", { class: "card stat" }, k(r.answers.keyword_coverage), h("span", {}, "AI answer key-fact coverage")),
       h("div", { class: "card stat" }, k(r.answers.citation_verification_rate), h("span", {}, "Citations verified")),
@@ -877,6 +905,19 @@ async function viewInsights() {
   return root;
 }
 
+function normalizeInsights(raw) {
+  const d = obj(raw);
+  const q = obj(d.questions);
+  return {
+    totals: obj(d.totals),
+    questions: { ...q, answer_rate: num(q.answer_rate), avg_grounding: num(q.avg_grounding), knowledge_gaps: arr(q.knowledge_gaps) },
+    coverage: { share_used: 0, memories_ever_used: 0, ...obj(d.coverage) },
+    discovery: { precision_feedback: null, useful: 0, dismissed: 0, ...obj(d.discovery) },
+    by_month: obj(d.by_month), by_type: obj(d.by_type), by_project: obj(d.by_project),
+    top_entities: arr(d.top_entities),
+  };
+}
+
 function bars(obj, colorFn) {
   const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const max = Math.max(1, ...entries.map(([, v]) => v));
@@ -887,6 +928,7 @@ function bars(obj, colorFn) {
 async function viewSettings() {
   const s = await api("/api/settings");
   state.settings = s;
+  const providers = arr(s.providers);
   const root = h("div", { class: "grid g2", style: { alignItems: "start" } });
   const locked = !s.is_admin;
 
@@ -915,11 +957,11 @@ async function viewSettings() {
   }
 
   // --- provider
-  const prov = h("select", {}, s.providers.map((p) => h("option", { value: p.id }, `${p.label}${p.configured ? "" : " — not configured"}`)));
+  const prov = h("select", {}, providers.map((p) => h("option", { value: p.id }, `${p.label}${p.configured ? "" : " — not configured"}`)));
   prov.value = s.llm_provider;
   const provInfo = h("div", { class: "small muted" });
   const showProv = () => {
-    const p = s.providers.find((x) => x.id === prov.value) || {};
+    const p = providers.find((x) => x.id === prov.value) || {};
     provInfo.textContent = prov.value === "none" ? "AI off: answers are extractive (verbatim sentences with citations). Everything else works unchanged."
       : prov.value === "ollama" ? "Runs on this computer via Ollama (free, private, slower on CPU). Available only in local development — never on the public server."
       : prov.value === "adaption" ? `Cloud AI. API key: ${p.key_configured ? "configured on the server" : "missing — set ADAPTION_API_KEY in .env"}.`

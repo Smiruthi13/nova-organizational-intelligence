@@ -9,6 +9,7 @@ Production hardening (NOVA_ENV=production):
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import logging
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -40,6 +41,27 @@ logging.getLogger("httpx").setLevel(logging.WARNING)  # never log provider URLs 
 log = logging.getLogger("nova.app")
 
 FRONTEND = ROOT / "frontend"
+
+
+def _frontend_build() -> str:
+    """Content hash of the UI files: changes on every deploy that touches the frontend."""
+    digest = hashlib.sha256()
+    for name in ("index.html", "app.js", "styles.css"):
+        f = FRONTEND / name
+        if f.exists():
+            digest.update(f.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+FRONTEND_BUILD = _frontend_build()
+
+
+def _index_html() -> str:
+    """index.html with cache-busted asset URLs and the build id the script compares with the API's."""
+    html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    for asset in ("/static/app.js", "/static/styles.css"):
+        html = html.replace(f'"{asset}"', f'"{asset}?v={FRONTEND_BUILD}"')
+    return html.replace("<head>", f'<head>\n  <meta name="nova-build" content="{FRONTEND_BUILD}">', 1)
 GOLDEN = ROOT / "sample_data" / "eval.json"
 RUNTIME_KEYS = ("llm_provider", "llm_model", "llm_extraction", "credit_budget", "daily_credit_cap")
 
@@ -121,8 +143,13 @@ async def security_headers(request: Request, call_next):
     h.setdefault("Content-Security-Policy", CSP)
     if settings.production:
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    if request.url.path.startswith("/api/"):
+    path = request.url.path
+    if path.startswith("/api/"):
         h.setdefault("Cache-Control", "no-store")
+        h["X-Nova-Build"] = FRONTEND_BUILD  # lets an open tab notice that the server was redeployed
+    elif path.startswith("/static/"):
+        # versioned URLs (?v=<build>) never change; anything else must be revalidated
+        h["Cache-Control"] = "public, max-age=31536000, immutable" if request.query_params.get("v") == FRONTEND_BUILD else "no-cache"
     return response
 
 
@@ -706,4 +733,4 @@ if FRONTEND.exists():
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(FRONTEND / "index.html", headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(_index_html(), headers={"Cache-Control": "no-cache"})

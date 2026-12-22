@@ -263,3 +263,18 @@ def test_settings_save_keeps_server_model_and_allows_ai_off(nova, monkeypatch):
     assert r.status_code == 200 and nova.settings.llm_provider == "none" and not nova.llm.available()
     r = c.post("/api/settings", json={"llm_provider": "adaption"})
     assert r.status_code == 200 and nova.settings.llm_model == "qwen4-35b-a3b"  # provider changed: its default
+
+
+def test_frontend_assets_are_versioned_and_api_reports_build(nova, monkeypatch):
+    """A redeploy must never pair an old cached script with the new API (root cause of stale-tab errors)."""
+    import re
+    c = client_for(nova, monkeypatch)
+    page = c.get("/")
+    build = re.search(r'<meta name="nova-build" content="([0-9a-f]{12})">', page.text).group(1)
+    assert page.headers["Cache-Control"] == "no-cache"
+    assert f'/static/app.js?v={build}"' in page.text and f'/static/styles.css?v={build}"' in page.text
+    assert c.get(f"/static/app.js?v={build}").headers["Cache-Control"] == "public, max-age=31536000, immutable"
+    assert c.get("/static/app.js").headers["Cache-Control"] == "no-cache"           # unversioned: always revalidate
+    assert c.get("/static/app.js?v=stale").headers["Cache-Control"] == "no-cache"   # old build id: never pinned
+    assert c.get("/api/settings").headers["X-Nova-Build"] == build
+    assert build == app_module.FRONTEND_BUILD
