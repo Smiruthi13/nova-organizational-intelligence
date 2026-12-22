@@ -69,16 +69,16 @@ Each discovery stores its full signal breakdown, shared terms and entities, and 
 
 ## Evaluation
 
-`sample_data/eval.json` is a golden set over the fictional Altair Logistics organization. Run it from **Insights → Evaluation** or with `scripts/nova_cli.py eval`.
+`sample_data/eval.json` is a golden set over the fictional Altair Logistics organization. Run it from **Insights → Evaluation on the golden set** or with `scripts/nova_cli.py eval`.
 
 | Metric | Free | Current result |
 |---|---|---|
-| Retrieval hit@1 / hit@5 / MRR, 14 questions | ✓ | 1.00 / 1.00 / 1.00 |
+| Retrieval hit@1 / hit@5 / MRR, 17 questions | ✓ | 1.00 / 1.00 / 1.00 |
 | Abstention on unanswerable questions | ✓ | 1.00 (2/2) |
-| Discovery hit@3, 2 ingest triggers + 2 radar queries | ✓ | 1.00 (4/4) |
+| Discovery hit@3, 4 ingest triggers + 3 radar queries | ✓ | 1.00 (7/7) |
 | Conflict recall (planted rate-limit contradiction) | ✓ | 1.00 |
 | Evolution (policy v1 → v2 detected) | ✓ | ✓ |
-| AI answers: key-fact coverage, citation verification rate, expected-source citation, credits spent | uses credits | run with `--llm` once a key is set |
+| AI answers: key-fact coverage, citation verification rate, expected-source citation | uses credits | run with `--llm` once a key is set |
 
 **Read these numbers honestly.** The golden set is small and synthetic. I wrote it, and I tuned the thresholds (relevance gate 0.64, discovery 0.54) on this same data, so the scores show the pipeline works end to end. They are **not** a measure of how well NOVA generalises.
 
@@ -105,6 +105,26 @@ The automated tests (`tests/`) use a fake LLM transport. They check:
 - **Access.** Persona-based visibility filters every retrieval path, including the AI's context, so the model never sees passages the current persona cannot see.
 - **Data minimisation.** Only the top passages go to the provider, never whole corpora. Everything else (indexing, embeddings, discovery, analytics) stays on the machine.
 - **Spend.** There is a hard budget stop, a response cache, per-call token caps and a full usage log (purpose, tokens, cost, latency, errors).
+
+## Cost and spend control
+
+Embeddings, search, discovery, conflict rules, the graph and analytics are **local and free**.
+Estimated costs for the sample organisation with `qwen4-35b-a3b` (0.06 / 0.36 credits per
+million input / output tokens; prompt sizes from the code's caps):
+
+| Action | Approx. tokens | Approx. credits |
+|---|---|---|
+| AI extraction, per document | 1.5k in / 0.6k out | ≈ 0.0003 |
+| One grounded answer | 2.5k in / 0.4k out | ≈ 0.0003 |
+| Discovery / conflict explanation | 0.4k in / 0.2k out | ≈ 0.0001 |
+
+- Identical requests are served from the response cache at no cost.
+- `NOVA_CREDIT_BUDGET` is an all-time hard stop; `NOVA_DAILY_CREDIT_CAP` bounds daily spend
+  (2 in production); per-IP rate limits apply to AI endpoints.
+- If the provider reports `usage.cost`, NOVA records that value instead of its estimate.
+- Usage is **internal**: regular users never see credits, tokens, call counts or model names.
+  Operators read it with `scripts/nova_cli.py usage` or `GET /api/usage` (admin token); the
+  budget and daily limit are set in Settings after unlocking with the admin token.
 
 ## Local models (Ollama)
 

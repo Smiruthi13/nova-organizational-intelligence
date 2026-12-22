@@ -92,7 +92,7 @@ Defaults set in `render.yaml`:
 
 | Task | How |
 |---|---|
-| See credit use | Settings or Insights. `GET /api/usage` |
+| See credit use | `scripts/nova_cli.py usage` or `GET /api/usage` with the admin token (not shown in the UI) |
 | Raise or lower the caps | Settings (admin) or the Render environment |
 | Schema changes | Add `backend/nova/migrations/{sqlite,postgres}/NNN_name.sql`. Migrations apply automatically at start-up and are recorded in `schema_migrations` |
 | Back up | Supabase dashboard (the free tier has no automatic backups), or `pg_dump` with the session-pooler URI |

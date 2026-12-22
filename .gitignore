@@ -23,7 +23,7 @@ uploads/
 *.backup
 
 # ---- documents: only the fictional sample organisation is public -------------
-# (the hackathon brief and any other private PDFs/Office files stay local)
+# (private PDFs and Office files stay local)
 *.pdf
 *.docx
 *.doc
@@ -53,3 +53,6 @@ dist/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---- local assistant notes ---------------------------------------------------------
+CLAUDE.md

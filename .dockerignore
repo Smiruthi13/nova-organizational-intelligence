@@ -10,5 +10,13 @@ docs
 __pycache__
 **/__pycache__
 .pytest_cache
-PROJECT ECHO.pdf
+# private documents never enter the image; only the fictional sample organisation does
+*.pdf
+*.docx
+*.eml
+!sample_data/altair/*.pdf
+!sample_data/altair/*.docx
+!sample_data/altair/*.eml
+.github
+CLAUDE.md
 *.log

@@ -236,3 +236,14 @@ def test_ai_usage_hidden_from_regular_users(nova, monkeypatch, fake_llm):
     assert c.get("/api/usage").status_code == 401 and c.get("/api/usage", headers=admin).status_code == 200
     nova.llm.complete([{"role": "user", "content": "hi"}], purpose="t", use_cache=False)  # usage is still tracked
     assert nova.llm.spent() > 0
+
+
+def test_frontend_has_no_ai_usage_or_credit_display():
+    """The UI never renders AI usage, credits, tokens or prices (credit controls stay server-side)."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "frontend"
+    text = "\n".join((root / f).read_text(encoding="utf-8") for f in ("index.html", "app.js"))
+    for pattern in (r"AI usage", r"[Cc]redits? used", r"[Cc]redits? remaining", r"price_per_million", r"prompt_tokens",
+                    r"cache_hits", r"\bs\.spent\b", r"res\.llm\.", r"credit-box", r"\$\{[^}]*\.tokens\}"):
+        assert not re.search(pattern, text), pattern

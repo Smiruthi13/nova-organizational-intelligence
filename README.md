@@ -1,140 +1,268 @@
-# NOVA — Organizational Memory & Intelligence Platform
+<div align="center">
 
-NOVA turns scattered documents, meeting transcripts, emails and reports into a **living, searchable memory**. It answers questions with **verified citations**. It tracks how knowledge **changes over time**, flags **contradictions**, and keeps a **decision log with the reasoning** behind each decision.
+# NOVA
 
-Its core feature is **Forgotten Knowledge Discovery**. When new work resembles something the organization has already solved or decided, NOVA surfaces the old record without being asked, explains why it is relevant, and cites both sides.
+### Organizational memory that remembers what your team forgot
 
+NOVA turns documents, meeting transcripts, emails and reports into a living, searchable memory.
+It answers with **verified citations**, tracks how knowledge **changes over time**, flags
+**contradictions**, and surfaces **forgotten solutions** before you repeat old mistakes.
 
-![flow](docs/flow.svg)
+[![CI](https://github.com/Smiruthi13/nova-organizational-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/Smiruthi13/nova-organizational-intelligence/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-34d399?logo=render&logoColor=white)](https://nova-demo-vrtv.onrender.com)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+![Frontend](https://img.shields.io/badge/frontend-vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)
+
+[**Live demo**](https://nova-demo-vrtv.onrender.com) · [Features](#features) · [Architecture](#architecture) · [Quick start](#quick-start) · [Docs](docs/README.md)
+
+<img src="docs/screenshots/overview.png" alt="NOVA overview dashboard" width="100%">
+
+</div>
 
 ---
 
-## Quick start (Windows 11)
+## Why NOVA
 
-```powershell
-cd path\to\NOVA
-.\run.ps1
+Every organization pays a hidden tax: decisions are re-debated, incidents are re-investigated
+and lessons are re-learned. The knowledge exists *somewhere*, in a postmortem from two years
+ago or another team's design review, but nobody thinks to look.
+
+Search only helps when you know what to ask. **NOVA works the other way round.** Every time new
+work arrives (a standup note, a proposal, an incident), it checks the organization's history
+and speaks up when something relevant was already solved, decided or explicitly rejected.
+
+> *"This problem closely resembles an issue recorded 1.7 years ago in “Incident Postmortem -
+> Atlas Telemetry Gateway Timeouts” (Atlas). The same record documents a solution. … It comes
+> from a different project, so the team may not know about it."*
+> A real discovery from the bundled sample organization.
+
+## What makes it different
+
+| | |
+|---|---|
+| 🧠 **Forgotten Knowledge Discovery** | Runs on every ingest. Six explainable signals decide what to surface: semantic similarity, distinctive shared terms, shared systems and people, whether the old record actually helps, how forgotten it is, and **decision reversals**. Issues are chained to the fixes recorded alongside them. |
+| ✅ **Evidence first** | Every knowledge unit, answer and discovery points to a verbatim quote. Citations are **verified server-side**: invented quotes are flagged, and AI-extracted facts that cannot be found in the source are discarded. |
+| 🕰️ **Memory that evolves** | Re-uploading a document creates a new version. Old knowledge is kept but marked superseded, and you can ask questions **as of any date**. |
+| ⚖️ **Contradiction detection** | Conflicting numbers, policies and choices across documents are flagged for review, with both sides cited. |
+| 🔌 **AI optional, never required** | Search, discovery, conflicts, the graph and analytics run locally on CPU. Generative AI adds fluent answers and explanations; every AI feature has a non-AI fallback, a response cache and hard spend limits. |
+
+## Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Ask NOVA**: grounded Q&A with an evidence panel, follow-up questions, persistent
+conversations, and project and date scoping.
+
+<img src="docs/screenshots/ask.png" alt="Grounded answer with verified citations">
+
+</td>
+<td width="50%" valign="top">
+
+**Discover**: forgotten knowledge surfaced automatically, a radar that scans memory for any
+problem, and recurring problems across projects.
+
+<img src="docs/screenshots/discover.png" alt="Forgotten knowledge discovery">
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Memory**: a decision log with reasoning, a timeline, contradictions, every knowledge unit,
+and AI project briefs.
+
+<img src="docs/screenshots/memory.png" alt="Decision log">
+
+</td>
+<td valign="top">
+
+**Insights**: knowledge growth and mix, knowledge gaps (questions memory could not answer),
+the most connected entities, and a built-in evaluation suite.
+
+<img src="docs/screenshots/insights.png" alt="Knowledge analytics">
+
+</td>
+</tr>
+</table>
+
+- **Ingestion:** PDF, DOCX, Markdown/TXT, HTML, CSV/JSON, VTT/SRT transcripts with speakers,
+  `.eml` emails and pasted text. Metadata comes from front matter or email headers, document
+  types are auto-detected, and originals are kept and downloadable.
+- **Knowledge units:** decisions, issues, solutions, lessons, actions, events and facts,
+  plus the people, projects, teams and technologies they mention.
+- **Hybrid retrieval:** full-text search (SQLite FTS5 or PostgreSQL `tsvector`) fused with local
+  embeddings, with intent boosts ("why" favours rationale, "how did we fix" favours solutions).
+- **Knowledge graph** of people, projects and systems, with a hand-written force-directed layout.
+- **Role-based views:** member, lead and executive personas filter every query, answer,
+  discovery and graph by document visibility, including the context sent to the AI.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["Browser (vanilla JS SPA)"]
+        UI["Overview · Ask · Discover · Memory<br/>Library · Graph · Insights · Settings"]
+    end
+    subgraph Server["FastAPI service (one process)"]
+        ING["Ingest pipeline<br/>parse → chunk → embed → extract<br/>→ version → conflicts → discovery"]
+        RET["Hybrid retrieval<br/>FTS + vectors · scopes"]
+        ANS["Answers<br/>citation verification · fallback"]
+        DISC["Discovery & conflicts<br/>explainable signals"]
+        LLM["LLM client<br/>cache · budget · usage log"]
+        EMB["Local embeddings<br/>bge-small (ONNX, CPU)"]
+    end
+    DB[("SQLite (local)<br/>PostgreSQL / Supabase (prod)")]
+    AI["Generative AI<br/>Adaption · OpenAI-compatible<br/>Ollama (local dev only)"]
+    UI -- "REST /api" --> Server
+    ING --> EMB
+    RET --> EMB
+    ING & RET & ANS & DISC --> DB
+    ANS & DISC & ING -. optional .-> LLM
+    LLM -. HTTPS .-> AI
 ```
 
-Then open **http://127.0.0.1:8000** and click **Settings → Load sample organisation** (or run `scripts\nova_cli.py seed`).
+![Data flow](docs/flow.svg)
 
-On first run, `run.ps1` creates `.venv`, installs the requirements and copies `.env.example` to `.env`. The local embedding model (about 70 MB) downloads once, on the first start.
+- **One service object** (`core.Nova`) owns the database, the embedder, the LLM client and an
+  in-memory vector index. Discovery and conflict detection run **at ingest time** and store
+  their results, so pages load instantly.
+- **Dual storage backend:** the same portable SQL runs on SQLite (WAL + FTS5) locally and on
+  PostgreSQL (`tsvector` + GIN) in production, with versioned migrations for both.
+- **Production hardening:** an admin token for configuration and destructive actions, per-IP
+  rate limits, a daily AI spend cap, strict security headers (CSP, HSTS), row-level security on
+  every data table, liveness and readiness probes, and a non-root container.
 
-### Enable the AI (Adaption)
+Read more in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/AI.md](docs/AI.md).
 
-Edit `.env`:
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.12, FastAPI, Uvicorn, Pydantic |
+| Embeddings | fastembed + ONNX Runtime, `BAAI/bge-small-en-v1.5` (384-d, CPU), with a hashing fallback |
+| Storage | SQLite + FTS5 (local); PostgreSQL 17 on Supabase via psycopg 3 + pool (production) |
+| Generative AI | Adaption Labs API (OpenAI-compatible, default `qwen4-35b-a3b`), any OpenAI-compatible endpoint, or Ollama for local development |
+| Parsing | pypdf, python-docx, and the standard library's email, HTML and CSV parsers |
+| Frontend | Plain HTML, CSS and JavaScript: no framework, no build step, no third-party libraries |
+| Hosting | Docker on Render (free tier) + Supabase (free tier) |
+| Quality | pytest on SQLite and PostgreSQL, golden-set evaluation, GitHub Actions CI |
+
+## Quick start
+
+**Requirements:** Python 3.12. No API key is needed: without one, NOVA runs fully in local mode
+and assembles cited answers directly from your documents.
+
+<details open>
+<summary><b>Windows (PowerShell)</b></summary>
+
+```powershell
+git clone https://github.com/Smiruthi13/nova-organizational-intelligence.git
+cd nova-organizational-intelligence
+.\run.ps1          # creates .venv, installs dependencies, copies .env.example to .env, starts the app
+```
+</details>
+
+<details>
+<summary><b>macOS / Linux</b></summary>
+
+```bash
+git clone https://github.com/Smiruthi13/nova-organizational-intelligence.git
+cd nova-organizational-intelligence
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env
+PYTHONPATH=backend uvicorn nova.app:app --port 8000
+```
+</details>
+
+<details>
+<summary><b>Docker</b></summary>
+
+```bash
+docker build -t nova .
+docker run -p 8000:8000 -e NOVA_LLM_PROVIDER=none nova
+```
+</details>
+
+Open **http://127.0.0.1:8000**, then choose **Settings → Load sample organisation** to explore
+*Altair Logistics*, a fictional company with planted decisions, incidents and contradictions.
+The embedding model (about 70 MB) downloads once, on first start.
+
+### Enabling generative AI (optional)
+
+Add your key to `.env` (git-ignored and never sent to the browser) and restart:
 
 ```ini
-NOVA_LLM_PROVIDER=adaption
-ADAPTION_API_KEY=pt_live_...        # never leaves the server, never shown in the UI
-ADAPTION_MODEL=qwen4-35b-a3b        # or gemma-4-26b-a4b-it (also very cheap)
-NOVA_CREDIT_BUDGET=125              # hard stop
+NOVA_LLM_PROVIDER=adaption          # or openai (any OpenAI-compatible endpoint), ollama (local dev) or none
+ADAPTION_API_KEY=<your key>
+NOVA_CREDIT_BUDGET=125              # all-time hard stop
 ```
 
-Restart `run.ps1`, then use **Settings → Test connection**. The test costs about 20 tokens (a tiny fraction of a credit).
+Use **Settings → Test connection** to check it. Every configuration option is documented in
+[`.env.example`](.env.example).
 
-Without a key, NOVA still works fully in local mode:
-- search, discovery, conflicts, evolution, the graph and analytics all run locally;
-- answers are *extractive*: cited sentences, with no generated text.
+## Deployment
 
-### Choosing a provider
+NOVA runs on free tiers: **Render** (a Docker web service defined in [`render.yaml`](render.yaml))
+and **Supabase** PostgreSQL for all data and original files. Secrets are entered in the Render
+dashboard and never stored in Git. The step-by-step guide, environment reference and security
+model are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
-**Settings → Generative AI provider** switches at runtime between the providers configured on the server, lists their models and tests the connection. Keys and endpoints come only from `.env`; the browser can never point NOVA at another URL.
+> The live demo runs on Render's free plan and sleeps when idle, so the first request after a
+> quiet period can take up to a minute.
 
-| Provider | Use | Cost |
-|---|---|---|
-| `adaption` | Cloud AI, default (`ADAPTION_API_KEY`) | credits, tracked, with total budget and daily cap |
-| `ollama` | Local development only (`OLLAMA_MODEL=qwen3:4b`) | free; **refused when `NOVA_ENV=production`** |
-| `openai` | Any other OpenAI-compatible endpoint (`NOVA_LLM_BASE_URL`, `NOVA_LLM_API_KEY`) | depends |
-| `none` | Local extractive mode | free |
+## Testing and evaluation
 
-`qwen3:4b` in Ollama is a *thinking-only* model. NOVA asks for short reasoning (`reasoning_effort=low`) and reserves token room for it. Even so, on a laptop CPU (≈7 tokens/s) a grounded answer can take several minutes. If the model runs out of tokens, NOVA falls back to the cited extractive answer and logs the reason. For snappier local answers, pull a non-thinking *instruct* variant and set `OLLAMA_MODEL` to it.
-
----
-
-## What it does
-
-| Brief requirement | How NOVA delivers it |
-|---|---|
-| **3.1 Ingestion** | PDF, DOCX, TXT/MD, HTML, CSV/JSON, VTT/SRT transcripts (speaker tags), `.eml` emails, pasted text. Original files are kept and downloadable. Metadata comes from front matter or email headers; the type is auto-detected. Text is split into heading-aware chunks, then into **knowledge units**: decision, issue, solution, lesson, action, event, fact. Each unit is backed by a verbatim quote. Entities are people, projects, teams and technologies. |
-| **3.2 Retrieval** | Hybrid search: full-text (SQLite FTS5 BM25 locally, PostgreSQL `tsvector` in production) plus local embeddings, with magnitude-aware fusion and intent boosts ("why" → rationale, "how did we fix" → solutions). Answers cite `[S#]` passages and every quote is **verified server-side**. Follow-up questions are resolved from conversation history. Persistent conversations. |
-| **3.3 Memory** | Re-uploading a document creates a **new version**: old knowledge is marked superseded but kept, and changed units are linked. You can view a version diff. **As-of** queries answer as the organization knew things on a given date. |
-| **3.4 GenAI** | Used where it adds value: optional extraction (one call per document, quotes verified), grounded answers, discovery explanations, conflict verification and project briefs. Responses are cached. A budget hard stop and per-call token caps control spend. |
-| **3.5 UX** | A single-page app: Overview, Ask (with an evidence panel), Discover, Memory (decision log, timeline, conflicts, units, project brief), Library, Knowledge graph, Insights and Settings. |
-| **4 Advanced** | Knowledge graph · memory evolution · conflict detection · decision intelligence · knowledge discovery · role-based retrieval (personas) · knowledge analytics (gaps, usage, recurring problems, dormant knowledge). |
-| **4.1 Innovation** | **Forgotten Knowledge Discovery**: runs on every ingest and through the Radar. Five explainable signals, issue → past-fix chaining, and a "you may have forgotten" panel next to answers. Feedback (useful/dismissed) measures precision. |
-| **5.1 Evaluation** | Golden set (`sample_data/eval.json`). Free metrics: retrieval hit@k/MRR, abstention, discovery hit@3, conflict recall. Optional AI metrics: key-fact coverage, citation verification, expected source cited, credits spent. |
-| **5.2 Cloud** | Free-tier production setup: Render (Docker web service, `render.yaml`) + Supabase PostgreSQL (all data **and original files**). Versioned migrations, health checks, admin token, rate limits, daily credit cap. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md). **Not deployed yet; it needs your approval.** |
-
-## Credit usage
-
-Embeddings, search, discovery, conflict rules, the graph and analytics are **local and free**. Estimated costs for the sample organization with `qwen4-35b-a3b` (prompt sizes taken from the code's caps; not yet measured against the live API):
-
-| Action | Approx. tokens | Approx. credits |
-|---|---|---|
-| AI extraction, per document | 1.5k in / 0.6k out | ≈ 0.0003 |
-| One grounded answer | 2.5k in / 0.4k out | ≈ 0.0003 |
-| Discovery / conflict explanation | 0.4k in / 0.2k out | ≈ 0.0001 |
-
-Identical requests are served from the cache at 0 credits. Spend is tracked internally and shown only to administrators (Settings → AI budget, after unlocking with the admin token); regular users never see credits, tokens, call counts or model names. The 125-credit budget is a hard stop.
-
-The figures above are estimates from Adaption's published per-token prices. If the provider reports a `usage.cost` field, NOVA records that value instead.
-
-## Commands
-
-```powershell
-.\run.ps1                                              # start the app on 127.0.0.1:8000
-.venv\Scripts\python -m pytest -q                      # run all tests (no network, no credits)
-.venv\Scripts\python -m pytest tests/test_llm.py -k budget   # a single test
-.venv\Scripts\python scripts\nova_cli.py seed          # load the sample org into ./data
-.venv\Scripts\python scripts\nova_cli.py eval          # offline evaluation (add --llm for AI metrics)
-.venv\Scripts\python scripts\nova_cli.py ask "Why did we choose Postgres?"   # extractive answer
-.venv\Scripts\python scripts\nova_cli.py ingest C:\path\to\folder --llm
-.venv\Scripts\python scripts\nova_cli.py usage         # credits used so far
-.venv\Scripts\python scripts\nova_cli.py check         # effective configuration (no secrets)
-.venv\Scripts\python scripts\nova_cli.py migrate       # apply schema migrations (DATABASE_URL or local SQLite)
-.venv\Scripts\python scripts\nova_cli.py copy-to-postgres env   # copy ./data/nova.db into DATABASE_URL
-$env:NOVA_TEST_DATABASE_URL="postgresql://..."; .venv\Scripts\python -m pytest -q   # same suite on PostgreSQL
+```bash
+python -m pytest -q                                            # full suite: no network, no AI credits
+NOVA_TEST_DATABASE_URL=postgresql://... python -m pytest -q    # the same suite on PostgreSQL
+PYTHONPATH=backend python scripts/nova_cli.py seed             # load the sample organisation
+PYTHONPATH=backend python scripts/nova_cli.py eval             # golden-set evaluation
+python scripts/smoke_test.py https://<your-app>                # end-to-end checks against a running server
 ```
 
-## Storage
+The golden set (`sample_data/eval.json`) covers retrieval, abstention, discovery, conflict
+detection and memory evolution. Current offline results on the sample organisation:
 
-| | Local development | Production (Render + Supabase) |
-|---|---|---|
-| Database | SQLite file `data/nova.db` | Supabase PostgreSQL via `DATABASE_URL` (session pooler) |
-| Lexical search | FTS5 + BM25 | `tsvector` generated columns + GIN + `ts_rank` |
-| Original files | `documents` table | `documents` table (or a private Supabase Storage bucket with `NOVA_STORAGE=supabase`) |
-| Schema | versioned migrations in `backend/nova/migrations/<dialect>/`, applied at start-up | same |
+| Retrieval hit@1 (17 questions) | MRR | Abstention | Discovery hit@3 (7 cases) | Conflict recall | Evolution |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | ✓ |
 
-Nothing is written to the container's disk in production. With `NOVA_ENV=production`, NOVA refuses to start without `DATABASE_URL`.
+These scores show that the pipeline works end to end on a small synthetic set that was also
+used for tuning. They are not a claim about generalisation; see
+[docs/AI.md](docs/AI.md#evaluation).
 
-## Documentation
+## Project structure
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components, data model, data flow, cloud plan and costs
-- [docs/AI.md](docs/AI.md): models, techniques, the role of each, evaluation and responsible AI
-- [docs/DEMO.md](docs/DEMO.md): a reproducible walkthrough with the sample dataset
-- [docs/DEPLOY.md](docs/DEPLOY.md): free deployment on Supabase + Render, security settings, operations
+```
+backend/nova/        FastAPI app, ingest pipeline, retrieval, discovery, conflicts, insights, LLM client
+  migrations/        versioned schema for sqlite/ and postgres/
+frontend/            single-page app (index.html, styles.css, app.js)
+sample_data/altair/  fictional organisation (Markdown, PDF, DOCX, VTT, EML) + golden evaluation set
+scripts/             CLI (seed, ingest, ask, eval, migrate, copy-to-postgres), smoke test, sample generator
+tests/               pytest suite with a fake LLM transport
+docs/                architecture, AI, demo walkthrough, deployment, screenshots
+```
 
-## Third-party components (disclosure)
+## Security
 
-| Component | Role |
-|---|---|
-| FastAPI, Uvicorn, Pydantic, python-multipart | HTTP API |
-| SQLite (FTS5) via Python stdlib | local storage and lexical search |
-| PostgreSQL (Supabase Free), psycopg 3 + psycopg-pool | production storage and lexical search |
-| Render (Free web service), Docker | production hosting |
-| Ollama + `qwen3:4b` (optional, local only) | local generative AI for development |
-| NumPy | vector maths |
-| fastembed + ONNX Runtime, model `BAAI/bge-small-en-v1.5` | local embeddings |
-| pypdf, python-docx | document parsing |
-| httpx | LLM HTTP client |
-| Adaption Labs API (default model `qwen4-35b-a3b`) | generative AI |
-| pytest | tests |
+Keys and connection strings live only in environment variables, and no API response ever
+contains them (tests enforce this). AI usage and spend are tracked on the server and visible to
+administrators only. Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 
-The frontend is plain HTML, CSS and JavaScript with no third-party libraries. The force-directed graph and the charts are hand-written.
+## Contributing
 
-I reviewed a public reference repository (`echo-organizational-memory`) only for ideas. No code was copied.
-- **Ideas kept:** server-side citation checks and a silent-unless-confident discovery gate.
-- **Gaps NOVA adds:** conflict detection, analytics, a first-class decision log, access personas, and explainable discovery signals.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and
+conventions.
 
-The sample company, **Altair Logistics**, is fictional.
+## Acknowledgements
+
+Built with FastAPI, fastembed and ONNX Runtime, the `BAAI/bge-small-en-v1.5` embedding model,
+psycopg, pypdf and python-docx. A public reference project was reviewed for ideas only; all
+code, architecture and UI in this repository are original. **Altair Logistics** and everyone
+in the sample data are fictional.

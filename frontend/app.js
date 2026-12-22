@@ -104,7 +104,6 @@ const typeTag = (t) => h("span", { class: `type t-${t}` }, t);
 const kindChip = (k) => h("span", { class: "chip" }, k);
 const loading = () => h("div", { class: "col" }, h("div", { class: "skeleton", style: { width: "60%" } }), h("div", { class: "skeleton" }), h("div", { class: "skeleton", style: { width: "80%" } }));
 const pct = (x) => `${Math.round((x || 0) * 100)}%`;
-const credits = (x) => (x || 0) < 0.01 ? (x || 0).toFixed(5) : (x || 0).toFixed(3);
 
 function renderMarkdown(text, onCite, citeState = {}) {
   const lines = esc(text).split(/\n/);
@@ -903,7 +902,7 @@ async function viewSettings() {
     route();
   });
   const adminCard = s.admin_required ? h("div", { class: "card" }, h("h3", {}, "Administrator", h("span", { class: `badge ${adminToken() ? "ok" : "dim"} right` }, adminToken() ? "unlocked" : "locked")),
-    h("div", { class: "small muted" }, "Administrators can unlock AI configuration, usage reporting and data management. The token is kept only in this browser tab."),
+    h("div", { class: "small muted" }, "Administrators can unlock AI configuration and data management. The token is kept only in this browser tab."),
     h("div", { class: "row", style: { marginTop: "10px" } }, adminToken() ? null : tok, tokSave)) : null;
   const personasCard = h("div", { class: "card" }, h("h3", {}, "Access personas"), h("div", { class: "small muted" }, "The persona switch in the header filters every query, answer, discovery and graph by document visibility: team members see “Everyone” documents; team leads also see team documents; executives see leadership-only documents too. (A demo of role-based access, not authentication.)"));
   if (!s.is_admin) {
@@ -928,7 +927,7 @@ async function viewSettings() {
     const p = s.providers.find((x) => x.id === prov.value) || {};
     provInfo.textContent = prov.value === "none" ? "AI off: answers are extractive (verbatim sentences with citations). Everything else works unchanged."
       : prov.value === "ollama" ? "Runs on this computer via Ollama (free, private, slower on CPU). Available only in local development — never on the public server."
-      : prov.value === "adaption" ? `Cloud AI billed in credits. API key: ${p.key_configured ? "configured on the server" : "missing — set ADAPTION_API_KEY in .env"}.`
+      : prov.value === "adaption" ? `Cloud AI. API key: ${p.key_configured ? "configured on the server" : "missing — set ADAPTION_API_KEY in .env"}.`
       : "Any OpenAI-compatible endpoint configured on the server (NOVA_LLM_BASE_URL / NOVA_LLM_API_KEY).";
     if (prov.value !== s.llm_provider) model.value = p.default_model || "";
   };
@@ -956,7 +955,7 @@ async function viewSettings() {
     ping.disabled = true; ping.textContent = "Testing…";
     try {
       const r = await api("/api/llm/ping", { method: "POST", body: { provider: prov.value, model: model.value.trim() || null } });
-      toast(`Connected to ${r.model}: “${r.reply}” (${r.tokens} tokens, ${credits(r.cost)})`, "ok"); refreshStatus();
+      toast("Connection OK — the AI provider is responding", "ok"); refreshStatus();
     } catch (e) { toast(e.message, "bad"); }
     ping.disabled = false; ping.textContent = "Test connection";
   });
@@ -968,15 +967,13 @@ async function viewSettings() {
         h("label", { class: "field" }, "Provider", prov), provInfo,
         h("label", { class: "field" }, "Model", h("div", { class: "row" }, model, listBtn), dl),
         s.llm_base_url ? h("div", { class: "row small" }, h("span", { class: "muted" }, "Endpoint"), h("span", { class: "mono ellipsis" }, s.llm_base_url)) : null,
-        h("div", { class: "small muted" }, `Current price: ${s.price_per_million.input} in / ${s.price_per_million.output} out credits per 1M tokens`),
-        h("div", { class: "grid g2" }, h("label", { class: "field" }, "Total credit budget (hard stop)", budget), h("label", { class: "field" }, "Daily credit cap (0 = none)", daily)),
+        h("div", { class: "grid g2" }, h("label", { class: "field" }, "Total AI limit (hard stop)", budget), h("label", { class: "field" }, "Daily AI limit (0 = none)", daily)),
         h("label", { class: "row small" }, extraction, "Use AI to extract knowledge units during ingestion"),
         h("div", { class: "row" }, save, ping)),
       h("div", { class: "hr" }),
-      h("div", { class: "small muted" }, "API keys and endpoints are read only from the server environment and are never sent to the browser. The connection test costs about 20 tokens (a fraction of a credit) on cloud providers."))));
-  const spent = s.credit_budget ? s.spent / s.credit_budget : 0;
+      h("div", { class: "small muted" }, "API keys and endpoints are read only from the server environment and are never sent to the browser."))));
   const reset = h("button", { class: "btn danger" }, "Wipe all knowledge");
-  reset.addEventListener("click", async () => { if (prompt("Type DELETE to wipe all sources, memories, discoveries and conversations (AI usage history is kept).") !== "DELETE") return; try { await api("/api/admin/reset?confirm=DELETE", { method: "POST" }); toast("Memory wiped", "ok"); await loadProjects(); refreshCounts(); location.hash = "#/overview"; } catch (e) { toast(e.message, "bad"); } });
+  reset.addEventListener("click", async () => { if (prompt("Type DELETE to wipe all sources, memories, discoveries and conversations.") !== "DELETE") return; try { await api("/api/admin/reset?confirm=DELETE", { method: "POST" }); toast("Memory wiped", "ok"); await loadProjects(); refreshCounts(); location.hash = "#/overview"; } catch (e) { toast(e.message, "bad"); } });
   const seedBtn = h("button", { class: "btn" }, "Load sample organisation");
   seedBtn.addEventListener("click", async () => { seedBtn.disabled = true; seedBtn.textContent = "Loading…"; try { const r = await api("/api/demo/seed", { method: "POST" }); toast(`Loaded ${r.ingested} new documents`, "ok"); await loadProjects(); refreshCounts(); } catch (e) { toast(e.message, "bad"); } seedBtn.disabled = false; seedBtn.textContent = "Load sample organisation"; });
   const reindex = h("button", { class: "btn" }, "Rebuild vector index");
@@ -984,9 +981,6 @@ async function viewSettings() {
   [reset, seedBtn, reindex].forEach((el) => { if (locked) el.disabled = true; });
   const st = s.storage_status || {};
   root.append(h("div", { class: "col", style: { gap: "16px" } },
-    h("div", { class: "card" }, h("h3", {}, "AI budget", h("span", { class: "hint" }, "administrators only")), h("div", { class: "meter" }, h("i", { style: { width: `${Math.max(spent * 100, spent > 0 ? 1 : 0)}%` } })),
-      h("div", { class: "small" }, `${credits(s.spent)} used · ${credits(s.remaining)} remaining · today ${credits(s.spent_today || 0)} · ${s.calls} calls · ${s.cache_hits} cache hits`),
-      h("div", { class: "small muted", style: { marginTop: "8px" } }, "Credit-saving design: embeddings, search, discovery, conflict rules and analytics run locally for free. AI is used only for answers, optional extraction and on-demand explanations; every response is cached.")),
     h("div", { class: "card" }, h("h3", {}, "Storage & engine"),
       h("div", { class: "small" }, h("span", { class: "muted" }, "Database: "), s.database === "postgres" ? "PostgreSQL (persistent)" : "SQLite (local file)"),
       h("div", { class: "small" }, h("span", { class: "muted" }, "Original files: "), `${st.files || 0} stored in ${st.backend === "supabase" ? "Supabase Storage" : "the database"} (${((st.bytes || 0) / 1048576).toFixed(2)} MB)`),

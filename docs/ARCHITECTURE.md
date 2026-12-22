@@ -129,7 +129,7 @@ This is a demonstration of the mechanism, not authentication. A real deployment 
 - Supabase PostgreSQL for all persistent data, including original files;
 - Adaption for generative AI.
 
-Step-by-step instructions, the security model and operations are in [DEPLOY.md](DEPLOY.md). **Status: not deployed.** It needs the owner's approval.
+Step-by-step instructions, the security model and operations are in [DEPLOY.md](DEPLOY.md). **Status:** live at <https://nova-demo-vrtv.onrender.com> (Render free plan + Supabase).
 
 ```
 Browser ──HTTPS──> Render (NOVA container, 1 uvicorn worker, model baked in)
