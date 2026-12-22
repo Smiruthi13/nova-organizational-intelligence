@@ -233,6 +233,9 @@ detection and memory evolution. Current offline results on the sample organisati
 |:-:|:-:|:-:|:-:|:-:|:-:|
 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | ✓ |
 
+An optional LightRAG (graph RAG) integration was benchmarked on the same set and did not beat NOVA; see
+[docs/benchmarks/LIGHTRAG.md](docs/benchmarks/LIGHTRAG.md).
+
 These scores show that the pipeline works end to end on a small synthetic set that was also
 used for tuning. They are not a claim about generalisation; see
 [docs/AI.md](docs/AI.md#evaluation).

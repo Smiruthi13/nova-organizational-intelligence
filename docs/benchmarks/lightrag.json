@@ -1,0 +1,206 @@
+{
+  "dataset": {
+    "questions": 17,
+    "unanswerable": 2,
+    "discovery_cases": 7,
+    "sources": 18
+  },
+  "embedder": "fastembed:BAAI/bge-small-en-v1.5",
+  "model": "qwen4-35b-a3b",
+  "systems": {
+    "nova": {
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 1.0,
+        "latency_ms_median": 14,
+        "latency_ms_p95": 17
+      },
+      "discovery": {
+        "hit@1": 0.857,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.929,
+        "latency_ms_median": 0,
+        "latency_ms_p95": 27
+      },
+      "index": {
+        "credits": 0.0,
+        "note": "local embeddings + heuristic extraction at ingest"
+      },
+      "query_credits": 0.0
+    },
+    "lightrag:naive": {
+      "retrieval": {
+        "hit@1": 0.882,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.931,
+        "latency_ms_median": 179,
+        "latency_ms_p95": 250
+      },
+      "discovery": {
+        "hit@1": 0.714,
+        "hit@3": 0.857,
+        "hit@5": 1.0,
+        "mrr": 0.821,
+        "latency_ms_median": 418,
+        "latency_ms_p95": 686
+      },
+      "unanswerable_returned_sources": [
+        9,
+        9
+      ],
+      "query_credits": 0.0,
+      "misses": {
+        "retrieval": [
+          "Why was raw telemetry from the first winter unavailable for analysis?",
+          "Why did we move to one staging environment per team?"
+        ],
+        "discovery": [
+          "Google Maps Platform for the Orion"
+        ]
+      }
+    },
+    "lightrag:local": {
+      "retrieval": {
+        "hit@1": 0.882,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.931,
+        "latency_ms_median": 496,
+        "latency_ms_p95": 724
+      },
+      "discovery": {
+        "hit@1": 0.714,
+        "hit@3": 0.857,
+        "hit@5": 1.0,
+        "mrr": 0.821,
+        "latency_ms_median": 787,
+        "latency_ms_p95": 1379
+      },
+      "unanswerable_returned_sources": [
+        6,
+        12
+      ],
+      "query_credits": 0.0,
+      "misses": {
+        "retrieval": [
+          "Why was raw telemetry from the first winter unavailable for analysis?",
+          "Why did we move to one staging environment per team?"
+        ],
+        "discovery": [
+          "Google Maps Platform for the Orion"
+        ]
+      }
+    },
+    "lightrag:hybrid": {
+      "retrieval": {
+        "hit@1": 0.882,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.931,
+        "latency_ms_median": 747,
+        "latency_ms_p95": 1067
+      },
+      "discovery": {
+        "hit@1": 0.714,
+        "hit@3": 0.857,
+        "hit@5": 1.0,
+        "mrr": 0.821,
+        "latency_ms_median": 1260,
+        "latency_ms_p95": 1535
+      },
+      "unanswerable_returned_sources": [
+        8,
+        17
+      ],
+      "query_credits": 0.0,
+      "misses": {
+        "retrieval": [
+          "Why was raw telemetry from the first winter unavailable for analysis?",
+          "Why did we move to one staging environment per team?"
+        ],
+        "discovery": [
+          "Google Maps Platform for the Orion"
+        ]
+      }
+    },
+    "lightrag:mix": {
+      "retrieval": {
+        "hit@1": 0.882,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.931,
+        "latency_ms_median": 691,
+        "latency_ms_p95": 822
+      },
+      "discovery": {
+        "hit@1": 0.714,
+        "hit@3": 0.857,
+        "hit@5": 1.0,
+        "mrr": 0.821,
+        "latency_ms_median": 1178,
+        "latency_ms_p95": 1822
+      },
+      "unanswerable_returned_sources": [
+        9,
+        17
+      ],
+      "query_credits": 0.0,
+      "misses": {
+        "retrieval": [
+          "Why was raw telemetry from the first winter unavailable for analysis?",
+          "Why did we move to one staging environment per team?"
+        ],
+        "discovery": [
+          "Google Maps Platform for the Orion"
+        ]
+      }
+    },
+    "fused(nova+lightrag:mix)": {
+      "retrieval": {
+        "hit@1": 0.941,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.971,
+        "latency_ms_median": null,
+        "latency_ms_p95": null
+      },
+      "discovery": {
+        "hit@1": 0.857,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.929,
+        "latency_ms_median": null,
+        "latency_ms_p95": null
+      }
+    }
+  },
+  "lightrag_index": {
+    "sources": 18,
+    "failed": [],
+    "seconds": 5.2,
+    "entities": 302,
+    "relations": 455,
+    "credits": 0.0,
+    "llm_cached_calls": 0,
+    "llm_prompt_tokens": 0,
+    "llm_completion_tokens": 0,
+    "llm_calls": 0
+  },
+  "access_control": {
+    "member_hidden_sources": 2,
+    "leaked_results": 0
+  },
+  "lightrag_llm_usage": {
+    "llm_calls": 0,
+    "cached_calls": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "credits": 0.0,
+    "llm_seconds": 0.0,
+    "by_purpose": {}
+  }
+}

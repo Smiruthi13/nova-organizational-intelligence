@@ -1,0 +1,5 @@
+# Optional, experimental: HKUDS LightRAG for benchmarking (scripts/bench_lightrag.py).
+# Not part of the production image. Install into a separate environment:
+#   py -3.12 -m venv .venv-lightrag && .venv-lightrag\Scripts\pip install -r requirements-lightrag.txt
+-r requirements.txt
+lightrag-hku==1.5.8

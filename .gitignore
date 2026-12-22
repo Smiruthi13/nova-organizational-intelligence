@@ -36,6 +36,7 @@ uploads/
 
 # ---- Python / tooling ----------------------------------------------------------
 .venv/
+.venv-*/
 venv/
 __pycache__/
 *.pyc

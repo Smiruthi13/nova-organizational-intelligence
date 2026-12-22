@@ -114,7 +114,7 @@ NOVA's graph is built in-house; it uses no graph library or GraphRAG framework.
   Forgotten Knowledge Discovery's *entities* signal (20 % of relevance, weighted by entity type), the
   decision-reversal check, issue → fix chaining within a document, and conflict candidate pairing.
 
-**Why not LightRAG.** [LightRAG](https://github.com/HKUDS/LightRAG) builds a knowledge graph by asking an LLM to
+**Why not LightRAG (measured).** The optional bridge (`lightrag_bridge.py`) and benchmark ([benchmarks/LIGHTRAG.md](benchmarks/LIGHTRAG.md)) show LightRAG trailing NOVA on retrieval (hit@1 0.88 vs 1.00) and discovery (hit@3 0.86 vs 1.00), with 13–280× higher latency and per-document credits; it stays off. [LightRAG](https://github.com/HKUDS/LightRAG) builds a knowledge graph by asking an LLM to
 extract entities and relations from every chunk, and answers with graph-plus-vector retrieval (local/global modes).
 It was assessed for Forgotten Knowledge Discovery and not adopted:
 - *Cost:* LLM calls for every chunk at ingest plus keyword extraction per query, against a 125-credit budget, where
