@@ -55,16 +55,16 @@ and speaks up when something relevant was already solved, decided or explicitly 
 <tr>
 <td width="50%" valign="top">
 
-**Ask NOVA**: grounded Q&A with an evidence panel, follow-up questions, persistent
-conversations, and project and date scoping.
+**Ask**: grounded Q&A with a sources panel that highlights the exact quote, follow-up
+questions, saved conversations, and project and date options.
 
 <img src="docs/screenshots/ask.png" alt="Grounded answer with verified citations">
 
 </td>
 <td width="50%" valign="top">
 
-**Discover**: forgotten knowledge surfaced automatically, a radar that scans memory for any
-problem, and recurring problems across projects.
+**Discoveries**: forgotten knowledge surfaced automatically, a "check before you start" search
+for any problem, and recurring problems across projects.
 
 <img src="docs/screenshots/discover.png" alt="Forgotten knowledge discovery">
 
@@ -73,22 +73,29 @@ problem, and recurring problems across projects.
 <tr>
 <td valign="top">
 
-**Memory**: a decision log with reasoning, a timeline, contradictions, every knowledge unit,
-and AI project briefs.
+**Memory**: decisions with their reasoning, a timeline, contradictions, every key point
+(knowledge unit), and project summaries.
 
 <img src="docs/screenshots/memory.png" alt="Decision log">
 
 </td>
 <td valign="top">
 
-**Insights**: knowledge growth and mix, knowledge gaps (questions memory could not answer),
-the most connected entities, and a built-in evaluation suite.
+**Insights**: knowledge growth and mix, questions memory could not answer, the most
+mentioned people and systems, and a built-in accuracy check.
 
 <img src="docs/screenshots/insights.png" alt="Knowledge analytics">
 
 </td>
 </tr>
 </table>
+
+**Works on any screen.** The interface is responsive from phones to wide monitors, in light and
+dark mode, with a first-run guide, a Help glossary and plain-language labels for first-time users.
+It follows WCAG-minded basics: keyboard navigation, visible focus, labelled controls and
+reduced-motion support.
+
+<img src="docs/screenshots/mobile.png" alt="NOVA on a phone: home, sources drawer and a discovery" width="100%">
 
 - **Ingestion:** PDF, DOCX, Markdown/TXT, HTML, CSV/JSON, VTT/SRT transcripts with speakers,
   `.eml` emails and pasted text. Metadata comes from front matter or email headers, document
@@ -106,7 +113,7 @@ the most connected entities, and a built-in evaluation suite.
 ```mermaid
 flowchart LR
     subgraph Client["Browser (vanilla JS SPA)"]
-        UI["Overview · Ask · Discover · Memory<br/>Library · Graph · Insights · Settings"]
+        UI["Home · Ask · Discoveries · Memory<br/>Documents · Connections · Insights · Settings"]
     end
     subgraph Server["FastAPI service (one process)"]
         ING["Ingest pipeline<br/>parse → chunk → embed → extract<br/>→ version → conflicts → discovery"]

@@ -3,42 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="NOVA keeps your organization's decisions, fixes and lessons, and reminds you of them when they matter.">
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c1019" media="(prefers-color-scheme: dark)">
   <title>NOVA — Organizational Memory</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%237c8cff'/%3E%3Cstop offset='1' stop-color='%235eead4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%230b0f17'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <div class="app">
-    <aside class="sidebar">
+  <a class="skip" href="#main" id="skip">Skip to content</a>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="Main menu">
       <div class="brand">
-        <div class="brand-mark"><span></span></div>
-        <div><h1>NOVA</h1><small>Organizational memory</small></div>
+        <div class="brand-mark" aria-hidden="true"><span></span></div>
+        <div><h1>NOVA</h1><small>Your organization's memory</small></div>
       </div>
-      <nav class="nav" id="nav"></nav>
-      <div class="sidebar-foot ai-status" id="ai-status">
-        <span class="dot"></span><span class="small muted" id="ai-text">—</span>
+      <nav class="nav" id="nav" aria-label="Pages"></nav>
+      <div class="sidebar-foot ai-status" id="ai-status" role="status">
+        <span class="dot" aria-hidden="true"></span><span class="small muted" id="ai-text">Checking…</span>
       </div>
     </aside>
-    <main class="main">
+    <div class="scrim" id="scrim" aria-hidden="true"></div>
+    <main class="main" id="main" tabindex="-1">
       <header class="topbar">
-        <div>
-          <h2 id="view-title">Overview</h2>
+        <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </button>
+        <div class="titles">
+          <h2 id="view-title" tabindex="-1">Home</h2>
           <div class="sub" id="view-sub"></div>
         </div>
         <div class="spacer"></div>
-        <label class="row small muted" title="Simulates role-based access: what this persona is allowed to see">
-          Viewing as
-          <select id="persona">
+        <label class="persona" for="persona">
+          <span class="persona-label">Viewing as</span>
+          <select id="persona" title="Choose a role to see what that person is allowed to see">
             <option value="executive">Executive</option>
             <option value="lead">Team lead</option>
             <option value="member">Team member</option>
           </select>
         </label>
+        <button class="icon-btn" id="help-btn" aria-label="Help: how NOVA works" title="How NOVA works">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.2" fill="currentColor"/></svg>
+        </button>
       </header>
-      <section class="content" id="content"></section>
+      <section class="content" id="content" aria-labelledby="view-title"></section>
     </main>
   </div>
-  <div class="toast-wrap" id="toasts"></div>
+  <div class="toast-wrap" id="toasts" role="status" aria-live="polite"></div>
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>
