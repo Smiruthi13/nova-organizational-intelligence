@@ -4,7 +4,8 @@
     python scripts/smoke_test.py https://<your-app>.onrender.com --ai     # also 1 grounded AI answer (~0.0003 credits)
 
 Admin checks run when NOVA_ADMIN_TOKEN is set in the environment (never printed).
-The test uploads two small files and deletes them again at the end.
+The test uploads two small files and deletes them again at the end; with --read-only (or without
+an admin token on a public server) it skips uploads so nothing is left behind.
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("base")
     ap.add_argument("--ai", action="store_true", help="also request one AI answer (spends a tiny amount of credits)")
+    ap.add_argument("--read-only", action="store_true", help="skip test uploads (for a public server without the admin token)")
     a = ap.parse_args()
     base = a.base.rstrip("/")
     client_id = "smoke-" + uuid.uuid4().hex[:12]
@@ -56,6 +58,9 @@ def main() -> int:
     root = c.get("/")
     check("UI served", root.status_code == 200 and "NOVA" in root.text)
     hdr = root.headers
+    js = c.get("/static/app.js").text
+    check("UI shows no AI usage, credits or model details",
+          "credit-box" not in root.text and not any(s in js for s in ("Credits used", "AI usage", "llm_model", "ADAPTION_MODELS", "res.llm.")))
     check("security headers", all(k in hdr for k in ("content-security-policy", "x-content-type-options", "x-frame-options")))
     if prod:
         check("HSTS in production", "strict-transport-security" in hdr)
@@ -110,23 +115,28 @@ def main() -> int:
           f"hit@1={ev['retrieval']['hit@1']} disc@3={ev['discovery']['hit@3']} abst={ev['abstention']['rate']}")
 
     # ---- uploads (text + real PDF), citations to the upload, original download
+    if a.read_only:
+        print("  SKIP  uploads (--read-only)")
+    new_ids, ok_up = [], []
     tag = uuid.uuid4().hex[:6]
     note = (f"# Smoke test {tag}\nDate: 2026-12-20\n\nThe smoke-{tag} dashboard timed out because the cache was cold. "
             f"We fixed it by warming the smoke-{tag} cache before traffic.").encode()
     pdf = (ROOT / "sample_data" / "altair" / "15_ledger_webhook_retry_storm_pir.pdf").read_bytes()
-    up = c.post("/api/sources/upload", headers=H, files=[("files", (f"smoke_{tag}.md", note, "text/markdown")),
-                                                         ("files", (f"smoke_{tag}.pdf", pdf, "application/pdf"))]).json()["results"]
-    ok_up = [u for u in up if "error" not in u]
-    check("upload markdown + PDF", len(ok_up) == 2, "; ".join(u.get("error", "ok") for u in up))
-    new_ids = [u["source_id"] for u in ok_up if not u.get("duplicate")]
+    if not a.read_only:
+        up = c.post("/api/sources/upload", headers=H, files=[("files", (f"smoke_{tag}.md", note, "text/markdown")),
+                                                             ("files", (f"smoke_{tag}.pdf", pdf, "application/pdf"))]).json()["results"]
+        ok_up = [u for u in up if "error" not in u]
+        check("upload markdown + PDF", len(ok_up) == 2, "; ".join(u.get("error", "ok") for u in up))
+        new_ids = [u["source_id"] for u in ok_up if not u.get("duplicate")]
     if ok_up:
         ans = c.post("/api/ask", headers=H, json={"question": f"How did we fix the smoke-{tag} dashboard timeout?", "mode": "extractive"}).json()
         check("answer cites the uploaded document", any(f"Smoke test {tag}" in x["title"] for x in ans.get("sources", []) if x.get("cited")))
         md_id = ok_up[0]["source_id"]
         dl = c.get(f"/api/sources/{md_id}/file", headers=H)
         check("original file stored & downloadable", dl.status_code == 200 and dl.content == note and dl.headers["content-type"] == "application/octet-stream")
-    big = c.post("/api/sources/upload", headers=H, files=[("files", ("big.txt", b"x" * (6 * 1024 * 1024), "text/plain"))]).json()["results"][0]
-    check("oversized upload rejected", "error" in big, big.get("error", ""))
+    if not a.read_only:
+        big = c.post("/api/sources/upload", headers=H, files=[("files", ("big.txt", b"x" * (6 * 1024 * 1024), "text/plain"))]).json()["results"][0]
+        check("oversized upload rejected", "error" in big, big.get("error", ""))
 
     # ---- AI (optional, spends credits)
     if a.ai:

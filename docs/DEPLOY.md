@@ -73,6 +73,7 @@ Defaults set in `render.yaml`:
 4. In **Discover**, confirm that the seeded discoveries (about 15) are present.
 5. Run the end-to-end check from your laptop. It makes 37 checks, uploads two small test files and deletes them again:
    `$env:NOVA_ADMIN_TOKEN="<token>"; .venv\Scripts\python scripts\smoke_test.py https://<app>.onrender.com` (add `--ai` for one AI answer, about 0.0003 credits).
+   Without the admin token, add `--read-only` so no test uploads are left on the public demo.
 
 ## Security model for a public demo
 
