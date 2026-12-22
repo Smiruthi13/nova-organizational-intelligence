@@ -68,7 +68,7 @@ Defaults set in `render.yaml`:
 ## 4. After the deploy
 
 1. Open the site. In **Settings**, paste the admin token and choose **Unlock** (the token is kept only in that browser tab).
-2. Choose **Test connection** (about 20 tokens). The reply shows the model name and the cost.
+2. Choose **Test connection** (about 20 tokens). The UI only confirms that the provider responds; the model is set by `ADAPTION_MODEL` in the Render environment, and usage is read with `GET /api/usage` (admin token).
 3. Ask a sample question, for example *"How did we stop the billing webhook retry storm?"*, and check the `[S#]` citations.
 4. In **Discover**, confirm that the seeded discoveries (about 15) are present.
 5. Run the end-to-end check from your laptop. It makes 37 checks, uploads two small test files and deletes them again:

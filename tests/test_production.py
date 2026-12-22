@@ -239,11 +239,27 @@ def test_ai_usage_hidden_from_regular_users(nova, monkeypatch, fake_llm):
 
 
 def test_frontend_has_no_ai_usage_or_credit_display():
-    """The UI never renders AI usage, credits, tokens or prices (credit controls stay server-side)."""
+    """The UI never renders AI usage, credits, tokens, prices or model details (controls stay server-side)."""
     import re
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "frontend"
     text = "\n".join((root / f).read_text(encoding="utf-8") for f in ("index.html", "app.js"))
     for pattern in (r"AI usage", r"[Cc]redits? used", r"[Cc]redits? remaining", r"price_per_million", r"prompt_tokens",
-                    r"cache_hits", r"\bs\.spent\b", r"res\.llm\.", r"credit-box", r"\$\{[^}]*\.tokens\}"):
+                    r"cache_hits", r"\bs\.spent\b", r"res\.llm\.", r"credit-box", r"\$\{[^}]*\.tokens\}",
+                    # model details
+                    r"llm_model", r"ADAPTION_MODELS", r"List models", r"embedder_active", r"llm_base_url",
+                    r"(?i)qwen|gemma|deepseek|bge-small"):
         assert not re.search(pattern, text), pattern
+
+
+def test_settings_save_keeps_server_model_and_allows_ai_off(nova, monkeypatch):
+    """The UI no longer sends a model: saving keeps the configured one; switching AI off works."""
+    monkeypatch.setenv("ADAPTION_API_KEY", "pt_test_secret_key_123")
+    nova.settings.llm_provider, nova.settings.llm_model = "adaption", "custom-model-x"
+    c = client_for(nova, monkeypatch)
+    r = c.post("/api/settings", json={"llm_provider": "adaption", "credit_budget": 100, "daily_credit_cap": 1})
+    assert r.status_code == 200 and nova.settings.llm_model == "custom-model-x" and nova.settings.credit_budget == 100
+    r = c.post("/api/settings", json={"llm_provider": "none", "credit_budget": 100})
+    assert r.status_code == 200 and nova.settings.llm_provider == "none" and not nova.llm.available()
+    r = c.post("/api/settings", json={"llm_provider": "adaption"})
+    assert r.status_code == 200 and nova.settings.llm_model == "qwen4-35b-a3b"  # provider changed: its default

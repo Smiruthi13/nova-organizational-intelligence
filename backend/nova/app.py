@@ -269,9 +269,11 @@ def update_settings(body: SettingsIn, nova: Nova = Depends(get_nova)):
         prov = changes["llm_provider"]
         if not settings.provider_allowed(prov):
             raise HTTPException(400, f"Provider '{prov}' is not available on this server")
-        if "llm_model" not in changes:
+        # the model is configured on the server: keep it unless the provider actually changes
+        if "llm_model" not in changes and prov != nova.settings.llm_provider:
             changes["llm_model"] = provider_default_model(prov)
-    if "llm_model" in changes and not changes["llm_model"].strip():
+    provider = changes.get("llm_provider", nova.settings.llm_provider)
+    if "llm_model" in changes and not changes["llm_model"].strip() and provider != "none":
         raise HTTPException(400, "Model must not be empty")
     saved = nova.db.kv_get("runtime_settings", {}) or {}
     for k, v in changes.items():

@@ -99,6 +99,7 @@ function modal(title, sub, body) {
   return bg;
 }
 
+const extractionLabel = (x) => (x === "llm" ? "AI-assisted" : "automatic");
 const fmtDate = (d) => { if (!d) return "undated"; const dt = new Date(d.length === 10 ? d + "T00:00:00" : d.replace(" ", "T") + "Z"); return isNaN(dt) ? d : dt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); };
 const typeTag = (t) => h("span", { class: `type t-${t}` }, t);
 const kindChip = (k) => h("span", { class: "chip" }, k);
@@ -659,7 +660,7 @@ async function viewLibrary() {
 
   const showResult = (r) => results.prepend(h("div", { class: "card", style: { padding: "10px 12px" } }, r.error ? h("div", { style: { color: "var(--bad)" } }, `${r.filename || r.title}: ${r.error}`) :
     h("div", { class: "small" }, h("b", {}, r.title), r.duplicate ? h("span", { class: "muted" }, " — already in memory") : h("div", { class: "muted" },
-      `${r.chunks} chunks · ${r.memories} units (${r.extraction}) · ${r.entities} entities · ${r.elapsed_ms} ms`, r.version > 1 ? ` · v${r.version} replaces #${r.replaces}` : "",
+      `${r.chunks} chunks · ${r.memories} units (${extractionLabel(r.extraction)}) · ${r.entities} entities · ${r.elapsed_ms} ms`, r.version > 1 ? ` · v${r.version} replaces #${r.replaces}` : "",
       r.conflicts ? h("div", { style: { color: "var(--warn)" } }, `⚠ ${r.conflicts} conflict(s) with existing knowledge`) : null,
       r.discoveries ? h("div", { style: { color: "var(--accent-2)" } }, `✦ ${r.discoveries} forgotten connection(s) discovered`) : null))));
   async function upload(files) {
@@ -704,7 +705,7 @@ async function openSource(id) {
   try { s = await api(`/api/sources/${id}`); } catch (e) { return toast(e.message, "bad"); }
   const body = h("div", { class: "col", style: { gap: "14px" } });
   body.append(h("div", { class: "row wrap small" }, kindChip(s.kind), s.project ? h("span", { class: "chip" }, s.project) : null, h("span", { class: "muted" }, fmtDate(s.doc_date)), s.authors ? h("span", { class: "muted" }, `· ${s.authors}`) : null,
-    h("span", { class: "badge" }, `v${s.version}`), s.superseded_by ? h("span", { class: "badge warn" }, "superseded") : null, h("span", { class: "badge dim" }, `extraction: ${s.extraction}`)));
+    h("span", { class: "badge" }, `v${s.version}`), s.superseded_by ? h("span", { class: "badge warn" }, "superseded") : null, h("span", { class: "badge dim" }, `extraction: ${extractionLabel(s.extraction)}`)));
   if (s.document) {
     const dl = h("button", { class: "btn sm" }, `Download original (${(s.document.size / 1024).toFixed(1)} KB)`);
     dl.addEventListener("click", () => downloadOriginal(id, s.document.filename).catch((e) => toast(e.message, "bad")));
@@ -883,8 +884,6 @@ function bars(obj, colorFn) {
 }
 
 // ------------------------------------------------------------------ settings
-const ADAPTION_MODELS = ["qwen4-35b-a3b", "gemma-4-26b-a4b-it", "gemma-4-31b-it", "glm-5.3-flash", "deepseek-v4.1-flash-1017", "qwen3.5-397b", "glm-5.2"];
-
 async function viewSettings() {
   const s = await api("/api/settings");
   state.settings = s;
@@ -918,10 +917,6 @@ async function viewSettings() {
   // --- provider
   const prov = h("select", {}, s.providers.map((p) => h("option", { value: p.id }, `${p.label}${p.configured ? "" : " — not configured"}`)));
   prov.value = s.llm_provider;
-  const model = h("input", { value: s.llm_model, list: "models-dl", placeholder: "model id" });
-  const dl = h("datalist", { id: "models-dl" });
-  const fillModels = (list) => { dl.innerHTML = ""; list.forEach((m) => dl.append(h("option", { value: m }))); };
-  fillModels(s.llm_provider === "adaption" ? ADAPTION_MODELS : []);
   const provInfo = h("div", { class: "small muted" });
   const showProv = () => {
     const p = s.providers.find((x) => x.id === prov.value) || {};
@@ -929,23 +924,16 @@ async function viewSettings() {
       : prov.value === "ollama" ? "Runs on this computer via Ollama (free, private, slower on CPU). Available only in local development — never on the public server."
       : prov.value === "adaption" ? `Cloud AI. API key: ${p.key_configured ? "configured on the server" : "missing — set ADAPTION_API_KEY in .env"}.`
       : "Any OpenAI-compatible endpoint configured on the server (NOVA_LLM_BASE_URL / NOVA_LLM_API_KEY).";
-    if (prov.value !== s.llm_provider) model.value = p.default_model || "";
   };
-  prov.addEventListener("change", () => { showProv(); fillModels(prov.value === "adaption" ? ADAPTION_MODELS : []); });
+  prov.addEventListener("change", showProv);
   showProv();
-  const listBtn = h("button", { class: "btn sm" }, "List models");
-  listBtn.addEventListener("click", async () => {
-    listBtn.disabled = true;
-    try { const r = await api(`/api/llm/models?provider=${encodeURIComponent(prov.value)}`); fillModels(r.models); toast(`${r.models.length} models available`, "ok"); } catch (e) { toast(e.message, "bad"); }
-    listBtn.disabled = false;
-  });
   const budget = h("input", { type: "number", min: 0, step: "1", value: s.credit_budget });
   const daily = h("input", { type: "number", min: 0, step: "0.5", value: s.daily_credit_cap });
   const extraction = h("input", { type: "checkbox" }); extraction.checked = s.llm_extraction;
   const save = h("button", { class: "btn primary" }, "Save");
   save.addEventListener("click", async () => {
     try {
-      await api("/api/settings", { method: "POST", body: { llm_provider: prov.value, llm_model: model.value.trim() || undefined, credit_budget: parseFloat(budget.value), daily_credit_cap: parseFloat(daily.value) || 0, llm_extraction: extraction.checked } });
+      await api("/api/settings", { method: "POST", body: { llm_provider: prov.value, credit_budget: parseFloat(budget.value), daily_credit_cap: parseFloat(daily.value) || 0, llm_extraction: extraction.checked } });
       toast("Settings saved", "ok"); refreshStatus(); route();
     } catch (e) { toast(e.message, "bad"); }
   });
@@ -954,19 +942,17 @@ async function viewSettings() {
     if (prov.value === "none") return toast("AI is off — nothing to test");
     ping.disabled = true; ping.textContent = "Testing…";
     try {
-      const r = await api("/api/llm/ping", { method: "POST", body: { provider: prov.value, model: model.value.trim() || null } });
+      const r = await api("/api/llm/ping", { method: "POST", body: { provider: prov.value } });
       toast("Connection OK — the AI provider is responding", "ok"); refreshStatus();
     } catch (e) { toast(e.message, "bad"); }
     ping.disabled = false; ping.textContent = "Test connection";
   });
-  [prov, model, budget, daily, extraction, save, ping, listBtn].forEach((el) => { if (locked) el.disabled = true; });
+  [prov, budget, daily, extraction, save, ping].forEach((el) => { if (locked) el.disabled = true; });
   root.append(h("div", { class: "col", style: { gap: "16px" } },
     adminCard,
-    h("div", { class: "card" }, h("h3", {}, "Generative AI provider", h("span", { class: `badge ${s.llm_enabled ? "ok" : "warn"} right` }, s.llm_enabled ? "active" : "off")),
+    h("div", { class: "card" }, h("h3", {}, "AI assistant", h("span", { class: `badge ${s.llm_enabled ? "ok" : "warn"} right` }, s.llm_enabled ? "active" : "off")),
       h("div", { class: "col" },
         h("label", { class: "field" }, "Provider", prov), provInfo,
-        h("label", { class: "field" }, "Model", h("div", { class: "row" }, model, listBtn), dl),
-        s.llm_base_url ? h("div", { class: "row small" }, h("span", { class: "muted" }, "Endpoint"), h("span", { class: "mono ellipsis" }, s.llm_base_url)) : null,
         h("div", { class: "grid g2" }, h("label", { class: "field" }, "Total AI limit (hard stop)", budget), h("label", { class: "field" }, "Daily AI limit (0 = none)", daily)),
         h("label", { class: "row small" }, extraction, "Use AI to extract knowledge units during ingestion"),
         h("div", { class: "row" }, save, ping)),
@@ -984,7 +970,6 @@ async function viewSettings() {
     h("div", { class: "card" }, h("h3", {}, "Storage & engine"),
       h("div", { class: "small" }, h("span", { class: "muted" }, "Database: "), s.database === "postgres" ? "PostgreSQL (persistent)" : "SQLite (local file)"),
       h("div", { class: "small" }, h("span", { class: "muted" }, "Original files: "), `${st.files || 0} stored in ${st.backend === "supabase" ? "Supabase Storage" : "the database"} (${((st.bytes || 0) / 1048576).toFixed(2)} MB)`),
-      h("div", { class: "small" }, h("span", { class: "muted" }, "Embeddings: "), s.embedder_active),
       h("div", { class: "row", style: { marginTop: "10px" } }, reindex, seedBtn)),
     personasCard,
     h("div", { class: "card" }, h("h3", {}, "Danger zone"), reset)));

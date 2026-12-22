@@ -100,6 +100,36 @@ See [AI.md](AI.md#forgotten-knowledge-discovery) for the scoring.
 - **Candidates:** strictly older units from other documents. Versions of the same document are excluded.
 - **Chaining:** when a candidate is a *similar past issue*, NOVA follows it to the solution or lesson recorded in the same document.
 
+### Knowledge graph (custom, not LightRAG)
+
+NOVA's graph is built in-house; it uses no graph library or GraphRAG framework.
+- **Construction (ingest):** `extract.extract_entities` finds people (authors, transcript speakers), projects, teams,
+  technologies (a curated term list) and repeated capitalised phrases. Optional AI extraction adds entities too.
+  Each is stored once in `entities` (normalised name + type), with `mentions` rows per source and per knowledge unit.
+- **Relations:** `links` holds typed, evidence-backed edges between knowledge units: `supersedes` / `evolves`
+  (versions) and `contradicts` (conflicts). Discoveries are stored separately with their full signal breakdown.
+- **Graph view:** `insights.graph` derives entity–entity edges on the fly from co-occurrence in the same document,
+  weighted by the number of shared documents, after persona filtering (top 70 entities, 400 strongest edges).
+- **Use in retrieval and discovery:** retrieval is hybrid FTS + vectors (no graph traversal). Entities feed
+  Forgotten Knowledge Discovery's *entities* signal (20 % of relevance, weighted by entity type), the
+  decision-reversal check, issue → fix chaining within a document, and conflict candidate pairing.
+
+**Why not LightRAG.** [LightRAG](https://github.com/HKUDS/LightRAG) builds a knowledge graph by asking an LLM to
+extract entities and relations from every chunk, and answers with graph-plus-vector retrieval (local/global modes).
+It was assessed for Forgotten Knowledge Discovery and not adopted:
+- *Cost:* LLM calls for every chunk at ingest plus keyword extraction per query, against a 125-credit budget, where
+  NOVA's discovery runs free on CPU.
+- *Evidence and explainability:* LightRAG's entity and relation descriptions are LLM-written summaries; NOVA requires
+  every unit and discovery to rest on verified verbatim quotes and named, inspectable signals.
+- *Time and access:* discovery needs "strictly older", superseded-version and persona-visibility rules that a
+  generic graph store does not model; NOVA applies them in SQL on every path.
+- *Infrastructure:* its default stores are local files (NetworkX, JSON, nano-vectordb), which Render's free plan
+  would lose on every restart; its PostgreSQL graph backend relies on Apache AGE, which Supabase does not offer.
+- *No measured gap:* discovery hit@3 is 1.00 on the golden set, including multi-hop issue → fix and reversal cases.
+
+Revisit this if real-world feedback (discovery precision in Insights) shows misses that need multi-hop relations
+across documents; a lightweight typed-relation table would be the first step before a framework.
+
 ## Personas (role-based retrieval)
 
 The `X-Nova-Persona` header (`member`, `lead`, `executive`) maps to the set of visibilities a user can see. It filters:
