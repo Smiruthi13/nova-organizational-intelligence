@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections import Counter
 
 from . import discovery
+
+log = logging.getLogger("nova.insights")
 
 
 def decisions(nova, persona: str = "executive", project: str = "", include_superseded: bool = True) -> list[dict]:
@@ -153,7 +156,8 @@ def project_brief(nova, project: str, persona: str = "executive", use_llm: bool 
                                     purpose="project_brief", max_tokens=600, json_mode=True)
             out["ai"] = res.data
         except Exception as e:  # noqa: BLE001 - brief is optional
-            out["ai_error"] = str(e)[:200]
+            log.warning("AI brief unavailable: %s", str(e)[:200])
+            out["ai_error"] = "AI summary is temporarily unavailable."
     return out
 
 

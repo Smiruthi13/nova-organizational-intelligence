@@ -9,6 +9,7 @@ from the best-matching sentences, still fully cited.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 
@@ -17,6 +18,8 @@ from .llm import LLMUnavailable
 from .extract import RATIONALE, classify_sentence, strip_label
 from .retrieval import HOW_RX, WHY_RX, Scope, search_chunks, search_memories
 from .text import fuzzy_contains, keywords, split_sentences
+
+log = logging.getLogger("nova.answer")
 
 FOLLOWUP_RX = re.compile(r"^(and|but|also|what about|how about|why|so|then|ok|okay)\b|\b(it|its|that|this|they|them|those|these|he|she|their)\b", re.I)
 
@@ -81,7 +84,8 @@ def ask(nova, question: str, scope: Scope, conversation_id: int | None = None, m
                 result = _llm_answer(nova, question, history, passages)
             except (LLMUnavailable, ValueError) as e:
                 result = _extractive_answer(question + " " + extra, passages, nova)
-                result["notice"] = f"AI answer unavailable ({str(e)[:120]}); showing extractive answer."
+                log.warning("AI answer unavailable, using extractive answer: %s", str(e)[:200])
+                result["notice"] = "AI answer is temporarily unavailable; showing an answer built directly from your sources."
         if result is None:
             result = _extractive_answer(question + " " + extra, passages, nova)
 

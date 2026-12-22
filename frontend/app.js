@@ -47,8 +47,8 @@ const ROUTES = [
   { id: "memory", label: "Memory", sub: "Decisions, timeline, conflicts and every knowledge unit" },
   { id: "library", label: "Library", sub: "Sources, versions and ingestion" },
   { id: "graph", label: "Knowledge graph", sub: "People, projects and systems, connected" },
-  { id: "insights", label: "Insights", sub: "Usage, gaps, AI spend and evaluation" },
-  { id: "settings", label: "Settings", sub: "AI provider, budget and data" },
+  { id: "insights", label: "Insights", sub: "Usage, gaps and evaluation" },
+  { id: "settings", label: "Settings", sub: "Preferences and administration" },
 ];
 
 const state = { persona: localStorage.getItem("nova.persona") || "executive", settings: null, projects: [], conv: null, counts: {} };
@@ -167,13 +167,10 @@ async function refreshStatus() {
   try {
     const s = await api("/api/settings");
     state.settings = s;
-    const used = s.credit_budget ? Math.min(1, s.spent / s.credit_budget) : 0;
-    $("#credit-box .meter i").style.width = `${Math.max(used * 100, used > 0 ? 2 : 0)}%`;
-    $("#credit-text").textContent = !s.llm_enabled
-      ? "AI off — local extractive mode"
-      : s.llm_provider === "ollama" ? `Local AI · ${s.llm_model} · free`
-      : `${credits(s.spent)} of ${s.credit_budget} used · ${s.llm_model}`;
-  } catch { $("#credit-text").textContent = "server unreachable"; }
+    const on = s.llm_enabled && s.available;
+    $("#ai-status").classList.toggle("on", !!on);
+    $("#ai-text").textContent = on ? "AI answers available" : "Answers from your sources";
+  } catch { $("#ai-status").classList.remove("on"); $("#ai-text").textContent = "Server unreachable"; }
 }
 async function refreshCounts() {
   try {
@@ -283,7 +280,7 @@ async function viewAsk() {
   const projectSel = h("select", {}, h("option", { value: "" }, "All projects"), state.projects.map((p) => h("option", { value: p.project }, p.project)));
   const asOf = h("input", { type: "date", title: "Answer as the organization knew it on this date" });
   const hist = h("input", { type: "checkbox" });
-  const modeSel = h("select", {}, h("option", { value: "auto" }, "AI answer"), h("option", { value: "extractive" }, "Extractive (no AI credits)"));
+  const modeSel = h("select", {}, h("option", { value: "auto" }, "AI answer"), h("option", { value: "extractive" }, "Sources only"));
   if (!state.settings?.llm_enabled) modeSel.value = "extractive";
   const sendBtn = h("button", { class: "btn primary" }, "Ask");
 
@@ -326,12 +323,11 @@ async function viewAsk() {
   const renderAnswer = (res) => {
     const citeState = {}; (res.citations || []).forEach((c) => { citeState[c.ref] = c.verified; });
     const bubble = h("div", { class: "bubble" }, renderMarkdown(res.answer, (ref) => showEvidence(res, ref), citeState));
-    const method = { llm: h("span", { class: "badge" }, "AI · grounded"), extractive: h("span", { class: "badge dim" }, "extractive · no AI"), abstain: h("span", { class: "badge warn" }, "not in memory") }[res.method] || null;
+    const method = { llm: h("span", { class: "badge" }, "AI · grounded"), extractive: h("span", { class: "badge dim" }, "from sources"), abstain: h("span", { class: "badge warn" }, "not in memory") }[res.method] || null;
     const meta = h("div", { class: "meta small muted" }, method,
       res.method !== "abstain" ? h("span", { class: "gmeter", title: "Share of verified quotes and cited claims" }, "grounding", h("i", {}, h("b", { style: { width: pct(res.grounding), background: res.grounding >= 0.7 ? "var(--ok)" : res.grounding >= 0.4 ? "var(--warn)" : "var(--bad)" } })), pct(res.grounding)) : null,
       res.confidence && res.method === "llm" ? h("span", {}, `confidence: ${res.confidence}`) : null,
       res.insufficient && res.method === "llm" ? h("span", { class: "badge warn" }, "partial answer") : null,
-      res.llm ? h("span", {}, res.llm.cached ? "cached · 0 credits" : `${res.llm.tokens} tokens · ${credits(res.llm.cost)} credits`) : null,
       h("span", {}, `${res.latency_ms} ms`),
       res.retrieval?.expanded_with ? h("span", { title: "Follow-up resolved using the previous question" }, "↳ follow-up context applied") : null);
     const box = h("div", { class: "msg bot" }, bubble, meta);
@@ -410,7 +406,7 @@ async function viewDiscover() {
     } catch (e) { radarOut.innerHTML = ""; toast(e.message, "bad"); }
     radarBtn.disabled = false;
   });
-  main.append(h("div", { class: "card" }, h("h3", {}, icon("discover", 16), "Knowledge radar", h("span", { class: "hint" }, "local · no AI credits")), radarText, h("div", { class: "row", style: { marginTop: "10px" } }, radarProject, h("span", { class: "right" }), radarBtn), radarOut));
+  main.append(h("div", { class: "card" }, h("h3", {}, icon("discover", 16), "Knowledge radar"), radarText, h("div", { class: "row", style: { marginTop: "10px" } }, radarProject, h("span", { class: "right" }), radarBtn), radarOut));
 
   const filter = h("div", { class: "tabs" });
   const feed = h("div", {});
@@ -697,7 +693,7 @@ async function viewLibrary() {
   const side = h("div", { class: "col", style: { gap: "14px" } },
     h("div", { class: "card" }, h("h3", {}, "Add knowledge"), drop, fileIn, h("div", { class: "hr" }),
       h("div", { class: "grid g2", style: { gap: "8px" } }, meta.project, meta.kind, meta.doc_date, meta.visibility), dl,
-      h("label", { class: "row small muted", style: { marginTop: "10px" }, title: "One compact AI call per document; every extracted unit must quote the source verbatim" }, useLlm, "AI-assisted extraction (≈0.001 credits/doc)"),
+      h("label", { class: "row small muted", style: { marginTop: "10px" }, title: "Every extracted unit must quote the source verbatim" }, useLlm, "AI-assisted extraction"),
       h("div", { class: "hr" }), h("div", { class: "col" }, pasteTitle, pasteText, pasteBtn)),
     results);
   root.append(h("div", { class: "col" }, h("div", { class: "row" }, filterQ, kindSel, h("span", { class: "right small muted" }, `${sources.length} sources`)), listCard), side);
@@ -856,15 +852,6 @@ async function viewInsights() {
   const ents = h("div", { class: "card" }, h("h3", {}, "Most connected entities"), bars(Object.fromEntries(ins.top_entities.map((e) => [e.name, e.n]))));
   root.append(h("div", { class: "grid g2" }, gaps, ents));
 
-  const L = ins.llm.status;
-  const usage = h("div", { class: "card" }, h("h3", {}, icon("spark", 15), "AI usage & credits", h("span", { class: "hint" }, `${L.llm_provider} · ${L.llm_model}`)),
-    h("div", { class: "grid g4" }, statCard(credits(L.spent), "Credits used", `of ${L.credit_budget} budget`), statCard(credits(L.remaining), "Remaining", L.available ? "AI enabled" : "AI disabled"), statCard(L.calls, "Calls", `${L.cache_hits} served from cache`), statCard((L.prompt_tokens + L.completion_tokens).toLocaleString(), "Tokens", `${L.errors} errors`)));
-  if (ins.llm.by_purpose.length) {
-    const tbl = h("table", { class: "tbl", style: { marginTop: "12px" } }, h("tr", {}, h("th", {}, "Purpose"), h("th", {}, "Calls"), h("th", {}, "Cached"), h("th", {}, "Tokens in / out"), h("th", {}, "Credits")));
-    ins.llm.by_purpose.forEach((u) => tbl.append(h("tr", {}, h("td", {}, u.purpose), h("td", {}, u.calls), h("td", {}, u.cached), h("td", { class: "mono" }, `${u.pt || 0} / ${u.ct || 0}`), h("td", { class: "mono" }, credits(u.cost)))));
-    usage.append(tbl);
-  } else usage.append(h("div", { class: "faint small", style: { marginTop: "10px" } }, "No AI calls yet."));
-  root.append(usage);
 
   const evalBox = h("div", {});
   const renderEval = (r) => {
@@ -879,15 +866,14 @@ async function viewInsights() {
     if (r.answers) evalBox.append(h("div", { class: "grid g4", style: { marginTop: "12px" } },
       h("div", { class: "card stat" }, k(r.answers.keyword_coverage), h("span", {}, "AI answer key-fact coverage")),
       h("div", { class: "card stat" }, k(r.answers.citation_verification_rate), h("span", {}, "Citations verified")),
-      h("div", { class: "card stat" }, k(r.answers.expected_source_cited), h("span", {}, "Expected source cited")),
-      h("div", { class: "card stat" }, h("b", {}, credits(r.answers.credits_spent)), h("span", {}, "Credits for the AI eval"))));
-    evalBox.append(h("div", { class: "faint small", style: { marginTop: "8px" } }, `Ran ${r.ran_at} · ${r.embedder} · ${r.elapsed_ms} ms`));
+      h("div", { class: "card stat" }, k(r.answers.expected_source_cited), h("span", {}, "Expected source cited"))));
+    evalBox.append(h("div", { class: "faint small", style: { marginTop: "8px" } }, `Ran ${r.ran_at} · ${r.elapsed_ms} ms`));
   };
   renderEval(lastEval);
   const runBtn = (label, llm) => { const b = h("button", { class: llm ? "btn" : "btn primary" }, label); if (llm && !state.settings?.llm_enabled) b.disabled = true;
     b.addEventListener("click", async () => { b.disabled = true; evalBox.innerHTML = ""; evalBox.append(loading()); try { renderEval(await api(`/api/eval/run?with_llm=${llm}`, { method: "POST" })); refreshStatus(); } catch (e) { toast(e.message, "bad"); } b.disabled = false; }); return b; };
   root.append(h("div", { class: "card" }, h("h3", {}, "Evaluation on the golden set", h("span", { class: "hint" }, "sample_data/eval.json — requires the sample organization")),
-    h("div", { class: "row", style: { marginBottom: "12px" } }, runBtn("Run offline evaluation (free)", false), runBtn("Include AI answer quality (uses credits)", true)), evalBox));
+    h("div", { class: "row", style: { marginBottom: "12px" } }, runBtn("Run evaluation", false), state.settings?.is_admin ? runBtn("Include AI answer quality", true) : null), evalBox));
   return root;
 }
 
@@ -902,8 +888,9 @@ const ADAPTION_MODELS = ["qwen4-35b-a3b", "gemma-4-26b-a4b-it", "gemma-4-31b-it"
 
 async function viewSettings() {
   const s = await api("/api/settings");
+  state.settings = s;
   const root = h("div", { class: "grid g2", style: { alignItems: "start" } });
-  const locked = s.admin_required && !adminToken();
+  const locked = !s.is_admin;
 
   // --- admin token
   const tok = h("input", { type: "password", placeholder: s.admin_configured ? "Admin token" : "Admin token (not configured on server)", autocomplete: "off" });
@@ -916,8 +903,18 @@ async function viewSettings() {
     route();
   });
   const adminCard = s.admin_required ? h("div", { class: "card" }, h("h3", {}, "Administrator", h("span", { class: `badge ${adminToken() ? "ok" : "dim"} right` }, adminToken() ? "unlocked" : "locked")),
-    h("div", { class: "small muted" }, "Changing AI settings, seeding, deleting sources and wiping data require the admin token (NOVA_ADMIN_TOKEN). It is kept only in this browser tab."),
+    h("div", { class: "small muted" }, "Administrators can unlock AI configuration, usage reporting and data management. The token is kept only in this browser tab."),
     h("div", { class: "row", style: { marginTop: "10px" } }, adminToken() ? null : tok, tokSave)) : null;
+  const personasCard = h("div", { class: "card" }, h("h3", {}, "Access personas"), h("div", { class: "small muted" }, "The persona switch in the header filters every query, answer, discovery and graph by document visibility: team members see “Everyone” documents; team leads also see team documents; executives see leadership-only documents too. (A demo of role-based access, not authentication.)"));
+  if (!s.is_admin) {
+    root.append(h("div", { class: "col", style: { gap: "16px" } }, adminCard,
+      h("div", { class: "card" }, h("h3", {}, "Assistant", h("span", { class: `badge ${s.llm_enabled && s.available ? "ok" : "dim"} right` }, s.llm_enabled && s.available ? "AI on" : "sources only")),
+        h("div", { class: "small muted" }, s.llm_enabled && s.available
+          ? "Answers are written by AI from your organization’s documents, and every claim links to a verified quote."
+          : "Answers are assembled directly from your organization’s documents, with every sentence cited."))),
+      h("div", { class: "col", style: { gap: "16px" } }, personasCard));
+    return root;
+  }
 
   // --- provider
   const prov = h("select", {}, s.providers.map((p) => h("option", { value: p.id }, `${p.label}${p.configured ? "" : " — not configured"}`)));
@@ -987,7 +984,7 @@ async function viewSettings() {
   [reset, seedBtn, reindex].forEach((el) => { if (locked) el.disabled = true; });
   const st = s.storage_status || {};
   root.append(h("div", { class: "col", style: { gap: "16px" } },
-    h("div", { class: "card" }, h("h3", {}, "Budget"), h("div", { class: "meter" }, h("i", { style: { width: `${Math.max(spent * 100, spent > 0 ? 1 : 0)}%` } })),
+    h("div", { class: "card" }, h("h3", {}, "AI budget", h("span", { class: "hint" }, "administrators only")), h("div", { class: "meter" }, h("i", { style: { width: `${Math.max(spent * 100, spent > 0 ? 1 : 0)}%` } })),
       h("div", { class: "small" }, `${credits(s.spent)} used · ${credits(s.remaining)} remaining · today ${credits(s.spent_today || 0)} · ${s.calls} calls · ${s.cache_hits} cache hits`),
       h("div", { class: "small muted", style: { marginTop: "8px" } }, "Credit-saving design: embeddings, search, discovery, conflict rules and analytics run locally for free. AI is used only for answers, optional extraction and on-demand explanations; every response is cached.")),
     h("div", { class: "card" }, h("h3", {}, "Storage & engine"),
@@ -995,7 +992,7 @@ async function viewSettings() {
       h("div", { class: "small" }, h("span", { class: "muted" }, "Original files: "), `${st.files || 0} stored in ${st.backend === "supabase" ? "Supabase Storage" : "the database"} (${((st.bytes || 0) / 1048576).toFixed(2)} MB)`),
       h("div", { class: "small" }, h("span", { class: "muted" }, "Embeddings: "), s.embedder_active),
       h("div", { class: "row", style: { marginTop: "10px" } }, reindex, seedBtn)),
-    h("div", { class: "card" }, h("h3", {}, "Access personas"), h("div", { class: "small muted" }, "The persona switch in the header filters every query, answer, discovery and graph by document visibility: team members see “Everyone” documents; team leads also see team documents; executives see leadership-only documents too. (A demo of role-based access, not authentication.)")),
+    personasCard,
     h("div", { class: "card" }, h("h3", {}, "Danger zone"), reset)));
   return root;
 }

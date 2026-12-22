@@ -60,8 +60,13 @@ def main() -> int:
     if prod:
         check("HSTS in production", "strict-transport-security" in hdr)
         check("API docs disabled in production", c.get("/api/docs").status_code == 404)
-        prov = [p["id"] for p in c.get("/api/settings").json()["providers"]]
-        check("local LLM (Ollama) not offered in production", "ollama" not in prov, str(prov))
+        pub = c.get("/api/settings").json()
+        check("AI usage, credits and model hidden from regular users",
+              not any(k in pub for k in ("spent", "credit_budget", "calls", "llm_model", "providers"))
+              and "llm" not in c.get("/api/insights", headers=H).json() and c.get("/api/usage").status_code in (401, 403))
+        if A:
+            prov = [p["id"] for p in c.get("/api/settings", headers=A).json()["providers"]]
+            check("local LLM (Ollama) not offered in production", "ollama" not in prov, str(prov))
     s = c.get("/api/settings").text
     check("no API key / token in settings payload", "pt_live_" not in s and (not token or token not in s))
     check("admin endpoint refuses anonymous wipe", c.post("/api/admin/reset?confirm=DELETE").status_code in (401, 403))

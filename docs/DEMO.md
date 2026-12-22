@@ -65,8 +65,7 @@ Go to **Memory**.
    - knowledge growth;
    - knowledge mix;
    - knowledge gaps (the football question);
-   - AI credit usage by purpose;
-   - click **Run offline evaluation** to show retrieval, abstention, discovery and conflict metrics.
+   - click **Run evaluation** to show retrieval, abstention, discovery and conflict metrics.
 
 ## 5. Ingest something new (live)
 

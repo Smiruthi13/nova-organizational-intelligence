@@ -76,7 +76,7 @@ Embeddings, search, discovery, conflict rules, the graph and analytics are **loc
 | One grounded answer | 2.5k in / 0.4k out | ≈ 0.0003 |
 | Discovery / conflict explanation | 0.4k in / 0.2k out | ≈ 0.0001 |
 
-Identical requests are served from the cache at 0 credits. The Insights page and the sidebar meter show spend by purpose. The 125-credit budget is a hard stop.
+Identical requests are served from the cache at 0 credits. Spend is tracked internally and shown only to administrators (Settings → AI budget, after unlocking with the admin token); regular users never see credits, tokens, call counts or model names. The 125-credit budget is a hard stop.
 
 The figures above are estimates from Adaption's published per-token prices. If the provider reports a `usage.cost` field, NOVA records that value instead.
 

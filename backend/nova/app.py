@@ -126,14 +126,21 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+# AI failures: administrators see the real reason (budget, provider error); everyone
+# else gets a neutral message without credits, providers or model details.
 @app.exception_handler(BudgetExceeded)
-async def _budget(_req, exc):
-    return JSONResponse(status_code=402, content={"detail": str(exc)})
+async def _budget(req: Request, exc):
+    log.info("AI limit reached: %s", exc)
+    detail = str(exc) if is_admin(req.headers.get("x-nova-admin", "")) else \
+        "AI features are paused for now. Search, discovery and source-based answers keep working."
+    return JSONResponse(status_code=402, content={"detail": detail})
 
 
 @app.exception_handler(LLMUnavailable)
-async def _llm(_req, exc):
-    return JSONResponse(status_code=503, content={"detail": str(exc)})
+async def _llm(req: Request, exc):
+    log.warning("AI unavailable: %s", str(exc)[:200])
+    detail = str(exc) if is_admin(req.headers.get("x-nova-admin", "")) else "AI is temporarily unavailable. Please try again later."
+    return JSONResponse(status_code=503, content={"detail": detail})
 
 
 @app.exception_handler(StorageError)
@@ -157,15 +164,25 @@ def client_dep(x_nova_client: Optional[str] = Header(default="")) -> str:
     return c[:64] if c.replace("-", "").isalnum() else ""
 
 
-def admin_dep(x_nova_admin: Optional[str] = Header(default="")) -> None:
-    """Admin endpoints: open in local development (unless a token is set), token-only in production."""
+def is_admin(x_nova_admin: Optional[str]) -> bool:
+    """Open in local development (unless a token is set), token-only in production."""
     token = settings.admin_token
     if not token:
-        if settings.production:
-            raise HTTPException(403, "Admin actions are disabled on this server (NOVA_ADMIN_TOKEN not set)")
+        return not settings.production
+    return bool(x_nova_admin) and hmac.compare_digest(x_nova_admin.encode(), token.encode())
+
+
+def admin_dep(x_nova_admin: Optional[str] = Header(default="")) -> None:
+    if is_admin(x_nova_admin):
         return
-    if not x_nova_admin or not hmac.compare_digest(x_nova_admin.encode(), token.encode()):
-        raise HTTPException(401, "Admin token required")
+    if not settings.admin_token:
+        raise HTTPException(403, "Admin actions are disabled on this server (NOVA_ADMIN_TOKEN not set)")
+    raise HTTPException(401, "Admin token required")
+
+
+def admin_view(x_nova_admin: Optional[str] = Header(default="")) -> bool:
+    """Whether to include AI usage, credits and provider/model details in a response."""
+    return is_admin(x_nova_admin)
 
 
 class RateLimiter:
@@ -223,11 +240,18 @@ def health(nova: Nova = Depends(get_nova)):
 
 
 # ------------------------------------------------------------------ settings & AI providers
+PUBLIC_SETTINGS = ("env", "llm_enabled", "llm_extraction", "max_upload_mb", "admin_required", "admin_configured")
+
+
 @app.get("/api/settings")
-def get_settings(nova: Nova = Depends(get_nova)):
-    return {**nova.llm.status(), "embedder_active": nova.embedder.name, "personas": list(PERSONAS),
-            "supported_extensions": sorted(SUPPORTED_EXTENSIONS), "database": nova.db.dialect,
-            "storage_status": nova.store.status(), "seeding": _state["seeding"]}
+def get_settings(admin: bool = Depends(admin_view), nova: Nova = Depends(get_nova)):
+    common = {"personas": list(PERSONAS), "supported_extensions": sorted(SUPPORTED_EXTENSIONS),
+              "seeding": _state["seeding"], "is_admin": admin}
+    if not admin:  # regular users: no credits, usage, providers or model details
+        pub = nova.settings.public()
+        return {**{k: pub[k] for k in PUBLIC_SETTINGS}, "available": nova.llm.available(), **common}
+    return {**nova.llm.status(), "embedder_active": nova.embedder.name, "database": nova.db.dialect,
+            "storage_status": nova.store.status(), **common}
 
 
 class SettingsIn(BaseModel):
@@ -254,7 +278,7 @@ def update_settings(body: SettingsIn, nova: Nova = Depends(get_nova)):
         setattr(nova.settings, k, v)
         saved[k] = v
     nova.db.kv_set("runtime_settings", saved)
-    return get_settings(nova)
+    return get_settings(admin=True, nova=nova)  # caller passed admin_dep
 
 
 class PingIn(BaseModel):
@@ -276,7 +300,7 @@ def llm_models(provider: str, nova: Nova = Depends(get_nova)):
     return {"provider": provider, "models": nova.llm.list_models(provider)}
 
 
-@app.get("/api/usage")
+@app.get("/api/usage", dependencies=[Depends(admin_dep)])
 def usage(nova: Nova = Depends(get_nova)):
     return {"status": nova.llm.status(),
             "recent": nova.db.all("""SELECT purpose, model, prompt_tokens, completion_tokens, cost, cost_source, cached, ok,
@@ -482,7 +506,10 @@ def ask(body: AskIn, request: Request, persona: str = Depends(persona_dep), clie
         except HTTPException:
             mode = "extractive"  # degrade gracefully instead of failing the question
     scope = Scope(persona=persona, project=body.project, as_of=body.as_of, include_history=body.include_history)
-    return answer.ask(nova, body.question, scope, body.conversation_id, mode, client_id=client)
+    res = answer.ask(nova, body.question, scope, body.conversation_id, mode, client_id=client)
+    if not is_admin(request.headers.get("x-nova-admin", "")):
+        res.pop("llm", None)  # model, tokens and cost stay internal
+    return res
 
 
 @app.get("/api/search")
@@ -616,8 +643,11 @@ def project_brief(name: str, request: Request, ai: bool = False, persona: str = 
 
 
 @app.get("/api/insights")
-def analytics(persona: str = Depends(persona_dep), nova: Nova = Depends(get_nova)):
-    return insights.analytics(nova, persona)
+def analytics(persona: str = Depends(persona_dep), admin: bool = Depends(admin_view), nova: Nova = Depends(get_nova)):
+    out = insights.analytics(nova, persona)
+    if not admin:
+        out.pop("llm", None)  # AI usage and credits are tracked internally, shown to admins only
+    return out
 
 
 # ------------------------------------------------------------------ eval / admin
@@ -627,12 +657,18 @@ def run_eval(with_llm: bool = False, x_nova_admin: Optional[str] = Header(defaul
         admin_dep(x_nova_admin)  # spends credits: admin only
     if not GOLDEN.exists():
         raise HTTPException(404, "Golden set not found")
-    return evaluation.run(nova, GOLDEN, with_llm=with_llm)
+    return _eval_view(evaluation.run(nova, GOLDEN, with_llm=with_llm), is_admin(x_nova_admin))
+
+
+def _eval_view(rep: dict, admin: bool) -> dict:
+    if not admin and isinstance(rep.get("answers"), dict):
+        rep = {**rep, "answers": {k: v for k, v in rep["answers"].items() if k != "credits_spent"}}
+    return rep
 
 
 @app.get("/api/eval")
-def last_eval(nova: Nova = Depends(get_nova)):
-    return nova.db.kv_get("last_eval") or {}
+def last_eval(admin: bool = Depends(admin_view), nova: Nova = Depends(get_nova)):
+    return _eval_view(nova.db.kv_get("last_eval") or {}, admin)
 
 
 @app.post("/api/demo/seed", dependencies=[Depends(admin_dep)])

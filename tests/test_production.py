@@ -52,7 +52,7 @@ def test_production_without_token_disables_admin_and_hides_local_llm(nova, monke
     nova.settings.allow_local_llm = False
     c = client_for(nova, monkeypatch)
     assert c.post("/api/admin/reindex").status_code == 403
-    ids = [p["id"] for p in c.get("/api/settings").json()["providers"]]
+    ids = [p["id"] for p in nova.settings.providers()]
     assert "ollama" not in ids and "adaption" in ids
     assert c.get("/api/llm/models?provider=ollama").status_code == 400
     assert not nova.settings.provider_allowed("ollama")
@@ -214,3 +214,25 @@ def test_text_without_original_has_no_document(nova):
     assert isinstance(nova.store, DocumentStore)
     r = nova.ingest("Plain text without a file.", filename="")
     assert nova.store.info(r["source_id"]) is None
+
+
+def test_ai_usage_hidden_from_regular_users(nova, monkeypatch, fake_llm):
+    """Credits, tokens, calls, provider and model are internal: only an admin sees them."""
+    monkeypatch.setenv("NOVA_ADMIN_TOKEN", "s3cret-token")
+    nova.settings.env = "production"
+    nova.settings.llm_provider, nova.settings.llm_model = "adaption", "qwen4-35b-a3b"
+    monkeypatch.setenv("ADAPTION_API_KEY", "pt_test_secret_key_123")
+    nova.llm.transport = fake_llm
+    c = client_for(nova, monkeypatch)
+    admin = {"X-Nova-Admin": "s3cret-token"}
+    hidden = ("spent", "remaining", "credit_budget", "daily_credit_cap", "calls", "prompt_tokens",
+              "llm_model", "llm_provider", "providers", "price_per_million")
+    pub = c.get("/api/settings").json()
+    assert pub["is_admin"] is False and not any(k in pub for k in hidden)
+    assert "qwen4" not in c.get("/api/settings").text
+    full = c.get("/api/settings", headers=admin).json()
+    assert full["is_admin"] is True and all(k in full for k in hidden)
+    assert "llm" not in c.get("/api/insights").json() and "llm" in c.get("/api/insights", headers=admin).json()
+    assert c.get("/api/usage").status_code == 401 and c.get("/api/usage", headers=admin).status_code == 200
+    nova.llm.complete([{"role": "user", "content": "hi"}], purpose="t", use_cache=False)  # usage is still tracked
+    assert nova.llm.spent() > 0
